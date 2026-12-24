@@ -1,83 +1,74 @@
-# Brave Multi Optimized Browser
+# Brave Multi
 
-Trình quản lý nhiều profile cho Brave Portable: tìm, mở, tạo và phân nhóm profile thật nhanh,
-không phải qua màn hình chọn profile của trình duyệt.
+Quản lý nhiều tài khoản trên Windows, mỗi tài khoản một trình duyệt Brave tách biệt.
+
+![Màn hình chính của Brave Multi](docs/screenshot.jpg)
 
 ## Bắt đầu
 
-Cần Windows 10/11 64-bit, Git và [Python](https://www.python.org/downloads/) 3.9 trở lên.
+Cần Windows 10/11 64-bit và [Python](https://www.python.org/downloads/) 3.10 trở lên. Không cần cài thư viện nào khác.
 
-```powershell
-git clone https://github.com/binveepich/brave-multi-optimized-browser.git
-cd brave-multi-optimized-browser
-python get_brave.py              # chỉ lần đầu: tải Brave Portable (khoảng 168 MB)
-python brave_profile_manager.py
-```
+1. Tải mã nguồn về: bấm **Code → Download ZIP** rồi giải nén, hoặc dùng `git clone`.
+2. Chạy `start.cmd`. Lần đầu, phần mềm tải Brave từ kho phát hành chính thức của Brave (khoảng 260 MB) và kiểm tra SHA-256.
+
+Chạy `update.cmd` để cập nhật Brave. Hãy làm việc này thường xuyên: Brave không tự cập nhật khi chạy theo cách này.
 
 ## Tính năng
 
-- Tìm theo tên, nhóm hoặc ghi chú, rồi nhấn `Enter` để mở.
-- Tạo nhiều profile một lần; chọn nhiều profile để mở, ghim, đổi nhóm hoặc xóa.
-- Đặt nhóm, ghi chú và các trang tự mở cho từng profile.
-- Đổi tên được cả khi Brave đang chạy; tên mới hiện trong Brave sau khi đóng nó.
+- **Thẻ có ảnh** cho từng profile: ảnh riêng, biểu tượng, màu, nhãn, nhóm, ghi chú. Cửa sổ Brave mang màu của profile.
+- **Làm hàng loạt:** tạo, mở, đóng, đổi nhóm, đổi nhãn, xóa nhiều profile một lần; xếp các cửa sổ đang mở thành lưới.
+- **Extension chung:** thêm từ Chrome Web Store hoặc file `.crx`/`.zip` một lần, mọi profile đều có. Tắt riêng được cho từng profile.
+- **Môi trường riêng:** proxy, ngôn ngữ và trang mở sẵn của từng profile.
+- **Thùng rác:** profile đã xóa khôi phục được, kèm đăng nhập.
 
-| Phím | Thao tác |
-|---|---|
-| `Enter` | Mở profile đang chọn |
-| `Ctrl+1` … `Ctrl+9` | Mở theo thứ tự trong danh sách |
-| `Ctrl+N` / `F2` / `Del` | Thêm / sửa / xóa |
-| `Ctrl+P` | Ghim hoặc bỏ ghim |
-| `Ctrl+F` | Tìm |
+## Các profile tách biệt thế nào
 
-## Dữ liệu của bạn
+Mỗi profile là một Brave riêng với thư mục dữ liệu riêng: cookie, mật khẩu, lịch sử, bộ nhớ đệm, dữ liệu extension
+và tiến trình đều không dùng chung.
 
-- `Data/` chứa cookie, mật khẩu và lịch sử. `profiles.json` chứa nhóm và ghi chú. Git bỏ qua cả hai.
-- Chỉ xóa được profile khi Brave đã tắt. Dữ liệu được chuyển vào `Profile-Trash/`;
-  hãy tự xóa thư mục này để lấy lại dung lượng.
-- Cookie và mật khẩu có thể không dùng được khi chép sang máy khác. Đây là
-  [hạn chế đã biết của bản portable](https://github.com/portapps/brave-portable/issues/33).
+```text
+workspace/
+├── profiles/<id>/
+│   ├── profile.json    tên, nhóm, nhãn, proxy...
+│   ├── avatar
+│   └── browser/        toàn bộ dữ liệu Brave của profile này
+├── extensions/         mã extension dùng chung
+└── trash/
+```
 
-Chạy test: `python -m unittest`
+Khi đặt proxy, phần mềm cũng chặn WebRTC đi vòng qua proxy.
 
----
+**Giới hạn cần biết**
 
-Dự án này là fork của [portapps/brave-portable](https://github.com/portapps/brave-portable) (giấy phép MIT).
-Phần dưới là README gốc.
+- Brave tự làm nhiễu một số dấu vân tay (như canvas) khác nhau ở mỗi profile. Phần mềm không giả mạo thêm thông tin
+  thiết bị, nên các trang web vẫn có thể nhận ra các profile chạy trên cùng một máy.
+- Không đặt proxy thì mọi profile dùng chung địa chỉ IP.
+- Brave mã hóa đăng nhập theo tài khoản Windows. Chép `workspace/` sang máy khác thì phải đăng nhập lại.
+- Tuân thủ điều khoản của dịch vụ bạn dùng; nhiều nơi giới hạn số tài khoản mỗi người.
 
-<p align="center"><a href="https://portapps.io/app/brave-portable/" target="_blank"><img width="100" src="https://github.com/portapps/brave-portable/blob/master/res/papp.png"></a></p>
+## Phát triển
 
-<p align="center">
-  <a href="https://portapps.io/app/brave-portable/#download"><img src="https://img.shields.io/github/release/portapps/brave-portable.svg?style=flat-square" alt="GitHub release"></a>
-  <a href="https://portapps.io/app/brave-portable/#download"><img src="https://img.shields.io/github/downloads/portapps/brave-portable/total.svg?style=flat-square" alt="Total downloads"></a>
-  <a href="https://github.com/portapps/brave-portable/actions?workflow=build"><img src="https://img.shields.io/github/actions/workflow/status/portapps/brave-portable/build.yml?label=build&logo=github&style=flat-square" alt="Build Status"></a>
-  <br /><a href="https://github.com/sponsors/crazy-max"><img src="https://img.shields.io/badge/sponsor-crazy--max-181717.svg?logo=github&style=flat-square" alt="Become a sponsor"></a>
-  <a href="https://www.paypal.me/crazyws"><img src="https://img.shields.io/badge/donate-paypal-00457c.svg?logo=paypal&style=flat-square" alt="Donate Paypal"></a>
-</p>
+```text
+brave_multi/
+├── store.py         kho profile
+├── browser.py       chạy và điều khiển cửa sổ Brave
+├── extensions.py    kho extension chung
+├── server.py        API nội bộ, chỉ nghe trên 127.0.0.1
+├── fetch.py         tải và cập nhật Brave
+└── ui/              giao diện HTML, CSS, JavaScript
+tests/
+```
 
-## Notice of Non-Affiliation and Disclaimer
+```powershell
+python -m unittest              # test nhanh, không cần Brave
+python tests/check_brave.py     # thử với Brave thật, mở vài cửa sổ rồi tự đóng
+```
 
-Portapps is not affiliated, associated, authorized, endorsed by, or in any way officially connected with Brave™, or any of its subsidiaries or its affiliates.
+Xem [CONTRIBUTING.md](CONTRIBUTING.md) trước khi gửi thay đổi.
 
-The official Brave™ website can be found at https://brave.com.
+## Giấy phép
 
-The name Brave™ as well as related names, marks, emblems and images are registered trademarks of their respective owners.
+[MIT](LICENSE). Dự án bắt đầu từ một bản fork của [portapps/brave-portable](https://github.com/portapps/brave-portable);
+phiên bản hiện tại được viết lại và không còn dùng mã của dự án đó.
 
-## About
-
-Brave™ portable app made with 🚀 [Portapps](https://github.com/portapps).<br />
-Documentation and downloads can be found on https://portapps.io/app/brave-portable/
-
-## Contributing
-
-Want to contribute? Awesome! The most basic way to show your support is to star the project, or to raise issues. If
-you want to open a pull request, please read the [contributing guidelines](https://portapps.io/doc/contribute/).
-
-You can also support this project by [**becoming a sponsor on GitHub**](https://github.com/sponsors/crazy-max) or by
-making a [Paypal donation](https://www.paypal.me/crazyws) to ensure this journey continues indefinitely!
-
-Thanks again for your support, it is much appreciated! :pray:
-
-## License
-
-MIT. See `LICENSE` for more details.<br />
-Rocket icon credit to [Squid Ink](http://thesquid.ink).
+Dự án độc lập, không liên kết với Brave Software. Brave là nhãn hiệu của Brave Software, Inc.

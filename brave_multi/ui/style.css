@@ -1,0 +1,146 @@
+:root {
+  color-scheme: dark;
+  --bg: #121417; --side: #0e1012; --card: #1b1e23; --field: #252930; --line: #2f343c;
+  --text: #eceef1; --muted: #a3aab5; --accent: #ff5b2e; --on-accent: #1a0d08;
+  --live: #35d39a; --danger: #ff7d78; --shadow: 0 14px 34px rgb(0 0 0 / .42);
+  --spring: cubic-bezier(.2, 1.3, .4, 1); --out: cubic-bezier(.2, .8, .2, 1);
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --bg: #f3f4f6; --side: #e9ebee; --card: #fff; --field: #eceef1; --line: #d6dae0;
+    --text: #1b1e23; --muted: #59616d; --live: #0a7d55; --danger: #b3261e;
+    --shadow: 0 14px 34px rgb(30 40 60 / .16);
+  }
+}
+* { box-sizing: border-box; margin: 0; }
+body { height: 100vh; display: flex; background: var(--bg); color: var(--text); overflow: hidden;
+  font: 14px/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Thanh bên */
+.side { width: 224px; flex: none; padding: 20px 12px; background: var(--side); display: flex; flex-direction: column; min-height: 0; }
+.brand { white-space: nowrap; display: flex; align-items: center; gap: 10px; padding: 0 8px 20px; font-size: 17px; }
+.side h2 { font-size: 13px; font-weight: 600; color: var(--muted); padding: 22px 10px 6px; }
+.side nav { display: grid; gap: 2px; }
+.groups { overflow-y: auto; min-height: 0; align-content: start; }
+.side nav button { display: flex; justify-content: space-between; gap: 8px; width: 100%; padding: 8px 10px; border: 0;
+  border-radius: 9px; background: none; text-align: left; transition: background .18s, padding .25s var(--out); }
+.side nav button span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side nav button:hover { background: var(--field); }
+.side nav button[aria-current=true] { background: var(--field); font-weight: 600; padding-left: 16px; box-shadow: inset 3px 0 var(--accent); }
+.count { color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
+.version { margin-top: auto; padding: 14px 10px 0; color: var(--muted); font-size: 12px; }
+
+/* Khung chính */
+main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.top { display: flex; align-items: center; gap: 10px; padding: 20px 26px 14px; }
+.top h1 { font-size: 21px; font-weight: 650; margin-right: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+input, select, textarea { background: var(--field); border: 1px solid transparent; border-radius: 10px; padding: 8px 11px; width: 100%; }
+input:focus, select:focus, textarea:focus { border-color: var(--accent); outline: none; }
+.top input { width: 270px; } .top select { width: auto; }
+.btn { border: 0; border-radius: 10px; padding: 8px 14px; background: var(--field); white-space: nowrap;
+  transition: transform .2s var(--spring), background .18s, filter .18s; }
+.btn:hover { filter: brightness(1.12); } .btn:active { transform: scale(.95); }
+.btn.primary { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.btn.danger { color: var(--danger); }
+.btn:disabled { opacity: .55; cursor: default; }
+#view { flex: 1; overflow-y: auto; padding: 8px 26px 110px; outline: none; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(214px, 1fr)); gap: 18px; }
+
+/* Thẻ profile */
+.card { --c: #7c8cff; position: relative; background: var(--card); border-radius: 18px; padding: 0 14px 14px; text-align: center;
+  transition: transform .3s var(--out), box-shadow .3s, outline-color .2s; outline: 2px solid transparent; }
+.card::before { content: ""; display: block; height: 84px; margin: 0 -14px; border-radius: 18px 18px 0 0;
+  background: radial-gradient(120% 150% at 20% 0, color-mix(in oklab, var(--c) 78%, transparent), transparent 72%),
+              radial-gradient(90% 140% at 100% 20%, color-mix(in oklab, var(--c) 38%, transparent), transparent 70%); }
+.card:hover { transform: translateY(-5px); box-shadow: var(--shadow); }
+.card.selected { outline-color: var(--c); }
+.card.enter { animation: enter .5s var(--out) backwards; animation-delay: calc(var(--i) * 32ms); }
+@keyframes enter { from { opacity: 0; transform: translateY(22px) scale(.95); } }
+.avatar { position: relative; width: 86px; height: 86px; margin: -52px auto 12px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--c); color: #111; font-size: 34px; font-weight: 650; box-shadow: 0 0 0 5px var(--card);
+  transition: transform .4s var(--spring); }
+.card:hover .avatar { transform: scale(1.07); }
+.avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; display: block; }
+.card.running .avatar::before, .card.busy .avatar::before { content: ""; position: absolute; inset: -5px; border-radius: 50%;
+  border: 3px solid var(--live); animation: ring 2.2s ease-out infinite; }
+.card.busy .avatar::before { border-color: var(--c) var(--c) transparent transparent; animation: spin .8s linear infinite; }
+@keyframes ring { from { transform: scale(.98); opacity: 1; } 75%, to { transform: scale(1.24); opacity: 0; } }
+@keyframes spin { to { transform: rotate(1turn); } }
+.card h3 { font-size: 15.5px; font-weight: 620; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.meta { color: var(--muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.meta.live { color: var(--live); }
+.chips { display: flex; justify-content: center; gap: 5px; height: 24px; margin: 7px 0 11px; overflow: hidden; }
+.chip { background: var(--field); border-radius: 6px; padding: 2px 7px; font-size: 12px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mark { position: absolute; bottom: -7px; left: 50%; translate: -50%; max-width: 128px; padding: 1px 10px; border: 3px solid var(--card); border-radius: 99px; font-size: 12px; font-weight: 600;
+  background: var(--c); color: #111; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pick { position: absolute; top: 12px; left: 12px; width: 20px; height: 20px; accent-color: var(--accent); opacity: 0; transition: opacity .15s; padding: 0; }
+.card:hover .pick, .pick:checked, .pick:focus-visible, .picking .pick { opacity: 1; }
+.dots { position: absolute; top: 8px; right: 8px; width: 30px; height: 30px; border: 0; border-radius: 8px; background: none; font-size: 17px; line-height: 1; }
+.dots:hover { background: var(--field); }
+.actions { display: flex; gap: 7px; } .actions .btn { flex: 1; padding-inline: 8px; }
+.menu { position: fixed; inset: auto; min-width: 170px; padding: 6px; border: 1px solid var(--line); border-radius: 12px; background: var(--card);
+  color: inherit; box-shadow: var(--shadow); transition: opacity .15s, transform .2s var(--out); }
+.menu:popover-open { display: grid; } @starting-style { .menu:popover-open { opacity: 0; transform: translateY(-6px) scale(.97); } }
+.menu button { border: 0; background: none; padding: 7px 10px; border-radius: 7px; text-align: left; }
+.menu button:hover, .menu button:focus-visible { background: var(--field); }
+
+.empty { display: grid; justify-items: center; gap: 12px; padding: 11vh 20px; text-align: center; color: var(--muted); animation: enter .5s var(--out); }
+.empty b { font-size: 18px; color: var(--text); } .empty p { max-width: 46ch; }
+.orbit { width: 104px; height: 104px; margin-bottom: 8px; animation: bob 3.4s ease-in-out infinite; }
+@keyframes bob { 50% { transform: translateY(-9px) rotate(-3deg); } }
+
+/* Extension và thùng rác */
+.lead { color: var(--muted); max-width: 72ch; margin-bottom: 16px; }
+.adder { display: flex; gap: 10px; margin-bottom: 20px; max-width: 760px; }
+.rows { display: grid; gap: 8px; max-width: 760px; }
+.row { display: flex; align-items: center; gap: 13px; background: var(--card); border-radius: 13px; padding: 11px 14px; animation: enter .4s var(--out) backwards; }
+.row > div:nth-child(2) { flex: 1; min-width: 0; } .row b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row small { color: var(--muted); font-size: 12.5px; }
+.tile { width: 40px; height: 40px; flex: none; border-radius: 11px; display: grid; place-items: center; background: var(--c, var(--field)); overflow: hidden; font-weight: 650; }
+.row .tile[style] { color: #111; } .tile img { width: 100%; height: 100%; object-fit: contain; }
+
+/* Thanh hàng loạt */
+.bulk { position: fixed; left: calc(50% + 112px); bottom: 22px; display: flex; align-items: center; gap: 8px; padding: 9px 10px 9px 18px; border-radius: 15px;
+  background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow); transform: translate(-50%, 160%); visibility: hidden; transition: transform .42s var(--out), visibility .42s; }
+.bulk.on { transform: translate(-50%, 0); visibility: visible; }
+.bulk b { margin-right: 8px; white-space: nowrap; font-weight: 600; }
+
+/* Hộp thoại */
+dialog { border: 0; padding: 0; color: inherit; background: var(--card); }
+dialog::backdrop { background: rgb(0 0 0 / .5); animation: fade .2s; } @keyframes fade { from { opacity: 0; } }
+.drawer { margin: 0 0 0 auto; width: 430px; max-width: 100vw; height: 100vh; max-height: none; box-shadow: var(--shadow); }
+.drawer[open] { animation: slide .36s var(--out); } @keyframes slide { from { transform: translateX(70px); opacity: 0; } }
+.drawer form { height: 100%; display: flex; flex-direction: column; }
+.fields { flex: 1; overflow-y: auto; padding: 22px 24px; display: grid; gap: 15px; align-content: start; }
+.fields h2, .ask h2 { font-size: 19px; font-weight: 640; }
+.fields label, .field { display: grid; gap: 5px; } .fields label > span, .field > span { color: var(--muted); font-size: 13px; }
+.fields textarea { resize: vertical; min-height: 66px; } .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.hint { color: var(--muted); font-size: 12.5px; }
+.look { display: flex; align-items: center; gap: 18px; } .look .avatar { margin: 5px; flex: none; }
+.look > div:last-child { display: flex; flex-wrap: wrap; gap: 8px; }
+.emojis, .swatches { display: flex; flex-wrap: wrap; gap: 6px; }
+.emojis button { width: 34px; height: 34px; border: 0; border-radius: 9px; background: var(--field); font-size: 18px; line-height: 1; transition: transform .25s var(--spring); }
+.emojis button:hover, .swatches button:hover { transform: scale(1.16); }
+.swatches button { width: 26px; height: 26px; border-radius: 50%; border: 0; transition: transform .25s var(--spring); }
+.swatches input { width: 30px; height: 26px; padding: 0; background: none; border: 0; }
+[aria-pressed=true] { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--text); }
+.check { display: flex !important; align-items: center; gap: 9px !important; } .check input { width: 17px; height: 17px; accent-color: var(--accent); } .check span { color: var(--text) !important; }
+.foot { display: flex; justify-content: flex-end; gap: 9px; padding: 14px 24px; border-top: 1px solid var(--line); }
+.error { color: var(--danger); margin-right: auto; align-self: center; font-size: 13px; }
+.ask { margin: auto; width: 400px; max-width: 92vw; border-radius: 18px; padding: 22px; box-shadow: var(--shadow); }
+.ask[open] { animation: enter .3s var(--out); } .ask p { color: var(--muted); margin: 8px 0 18px; overflow-wrap: anywhere; } .ask input { margin-bottom: 18px; }
+.ask .foot { padding: 0; border: 0; }
+
+.toasts { position: fixed; inset: auto 24px 24px auto; gap: 8px; justify-items: end; border: 0; padding: 0; background: none; overflow: visible; }
+.toasts:popover-open { display: grid; }
+.toast { background: var(--text); color: var(--bg); border-radius: 11px; padding: 9px 16px; max-width: 62ch; box-shadow: var(--shadow); animation: drop .4s var(--spring); }
+.toast.bad { background: #b3261e; color: #fff; } @keyframes drop { from { opacity: 0; transform: translateY(20px); } }
+.dropping #view { outline: 2px dashed var(--accent); outline-offset: -10px; }
+
+::view-transition-group(*) { animation-duration: .34s; animation-timing-function: var(--out); }
+@media (max-width: 900px) { .side { width: 176px; } .top { flex-wrap: wrap; } .top h1 { flex-basis: 100%; } .top input { flex: 1; width: 160px; } .bulk { left: 50%; } }
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after, ::backdrop { animation: none !important; transition: none !important; } }
