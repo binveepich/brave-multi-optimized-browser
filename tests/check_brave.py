@@ -1,4 +1,4 @@
-"""Thử với Brave thật: mở vài cửa sổ trong khoảng 30 giây trên dữ liệu tạm rồi tự đóng.
+"""Thử với Brave thật: mở vài cửa sổ trong khoảng 45 giây trên dữ liệu tạm rồi tự đóng.
 
 python tests/check_brave.py
 """
@@ -24,9 +24,10 @@ PAGE = b"""<!doctype html><title>check</title><script>
 const c=document.createElement('canvas');c.width=300;c.height=80;const x=c.getContext('2d');
 x.font='20px Arial';x.fillStyle='#f60';x.fillRect(0,0,150,60);x.fillStyle='#069';x.fillText('check',5,40);
 let canvas=0;for(const k of c.toDataURL())canvas=(canvas*31+k.charCodeAt(0))|0;
-const cookie=document.cookie;document.cookie='who='+Math.random()+';max-age=9999';
+const cookie=document.cookie;if(!cookie)document.cookie='who='+Math.random()+';max-age=9999';
 setTimeout(()=>fetch('/report'+location.search,{method:'POST',body:JSON.stringify(
-{canvas,cookie,now:document.cookie,lang:navigator.language,ext:document.documentElement.dataset.ext||null})}),1500)</script>"""
+{canvas,cookie,now:document.cookie,lang:navigator.language,
+still:matchMedia('(prefers-reduced-motion: reduce)').matches,ext:document.documentElement.dataset.ext||null})}),1500)</script>"""
 reports = queue.Queue()
 
 
@@ -62,6 +63,7 @@ def main():
         ext = extensions.add(package({"manifest_version": 3, "name": "Check", "version": "1", "content_scripts": [
             {"matches": ["http://127.0.0.1/*"], "js": ["c.js"]}]},
             **{"c.js": "document.documentElement.dataset.ext=chrome.runtime.id"}), True)
+        api.do_performance({"mode": "full"})
         a, b = api.do_create(["Thử A", "Thử B"], {})
         api.do_update([a], {"lang": "fr"})
         api.do_update([b], {"ext_off": [ext]})
@@ -70,6 +72,9 @@ def main():
         dirs = [store.browser_dir(p) for p in (a, b)]
 
         def visit(*ids):
+            # Mở lại thì Brave khôi phục cả tab cũ, nên lần trước có thể còn báo cáo thừa.
+            while not reports.empty():
+                reports.get()
             for pid in ids:
                 api.do_open(pid)
             return dict(reports.get(timeout=20) for _ in ids)
@@ -78,6 +83,12 @@ def main():
             for pid in ids:
                 api.do_close(pid)
             until("Brave đóng", lambda: not api.running(), 20)
+
+        def saver():
+            with open(os.path.join(dirs[0], "Local State"), encoding="utf-8") as f:
+                state = json.load(f)
+            mode = state.get("performance_tuning", {}).get("high_efficiency_mode", {})
+            return mode.get("state"), mode.get("aggressiveness")
 
         try:
             first = visit(a, b)
@@ -99,9 +110,22 @@ def main():
             with open(os.path.join(dirs[0], "Default", "Preferences"), encoding="utf-8") as f:
                 prefs = json.load(f)
             assert prefs["profile"]["name"] == "Thử A" and prefs["brave_multi_color"], "tên và màu trong Brave"
+            own = saver()
+            api.do_performance({"mode": "light"})
+            assert visit(a)[a]["still"], "mức Nhẹ báo trang web giảm chuyển động"
+            close(a)
+            time.sleep(1)
+            assert saver() == (2, 2), "mức Nhẹ cho tab ngủ"
+            api.do_performance({"mode": "full"})
+            third = visit(a)[a]
+            assert third["still"] == first[a]["still"], "trở lại mức Đầy đủ"
+            close(a)
+            time.sleep(1)
+            assert saver() == own, "trả lại cài đặt tab ngủ của người dùng"
+            assert not api.crashed, "không báo lỗi nhầm khi đóng bình thường"
             api.do_trash(a)
             api.do_restore(a)
-            print("Đạt: tách biệt, tên và màu, giữ phiên, extension chung, ngôn ngữ, đóng, xếp cửa sổ, thùng rác.")
+            print("Đạt: tách biệt, tên và màu, giữ phiên, extension chung, ngôn ngữ, đóng, xếp cửa sổ, mức tối ưu, thùng rác.")
         finally:
             for d in dirs:
                 browser.close(d)

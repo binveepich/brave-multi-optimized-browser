@@ -5,17 +5,21 @@ import hmac
 import json
 import os
 import secrets
+import subprocess
+import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
 from . import browser
 from .extensions import MAX_PACKAGE
+from .performance import Performance, free_ram_gb, low_memory
 from .store import AppError, image_type
 
 UI_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui")
 UI_FILES = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
             "/style.css": ("style.css", "text/css"), "/icon.svg": ("icon.svg", "image/svg+xml")}
 MAX_JSON = 4 * 1024 * 1024
+START_SECONDS = 15  # Brave tự tắt vì lỗi trong khoảng này được coi là không khởi động được
 
 
 class Api:
@@ -23,6 +27,8 @@ class Api:
 
     def __init__(self, store, brave, extensions):
         self.store, self.brave, self.extensions = store, brave, extensions
+        self.performance = Performance(store.root)
+        self.crashed = set()
 
     def running(self):
         return [p for p in list(self.store.profiles) if browser.find_pid(self.store.browser_dir(p))]
@@ -37,6 +43,8 @@ class Api:
                       for p in self.store.trashed()],
             "brave": self.brave.version,
             "warnings": self.store.broken,
+            "performance": self.performance.info(),
+            "crashed": sorted(self.crashed & set(self.store.profiles)),
         }
 
     def _stopped(self, pid, action):
@@ -59,8 +67,34 @@ class Api:
     def do_open(self, id):
         with self.store.lock:
             profile = self.store.get(id)
-            self.brave.open(profile, self.store.browser_dir(id), self.extensions.dirs(profile["ext_off"]))
+            plan = self.performance.plan
+            process = self.brave.open(profile, self.store.browser_dir(id),
+                                      self.extensions.dirs(profile["ext_off"]), plan.flags, plan.sleep)
+            self.crashed.discard(id)
             self.store.touch(id)
+        if process:
+            threading.Thread(target=self._watch, args=(id, process), daemon=True).start()
+
+    def _watch(self, id, process):
+        """Brave tự tắt vì lỗi ngay sau khi mở thường do card đồ họa."""
+        try:
+            code = process.wait(START_SECONDS)
+        except subprocess.TimeoutExpired:
+            return
+        with self.store.lock:
+            if code and id in self.store.profiles and not browser.find_pid(self.store.browser_dir(id)):
+                self.crashed.add(id)
+
+    def do_dismiss(self):
+        self.crashed.clear()
+
+    def do_performance(self, changes):
+        with self.store.lock:
+            self.performance.save(changes)
+
+    def do_memory(self, count):
+        free = free_ram_gb()
+        return {"free_gb": round(free, 1), "low": low_memory(count, free)}
 
     def do_close(self, id):
         browser.close(self.store.browser_dir(id))

@@ -20,6 +20,22 @@ Chạy `update.cmd` để cập nhật Brave. Hãy làm việc này thường xu
 - **Extension chung:** thêm từ Chrome Web Store hoặc file `.crx`/`.zip` một lần, mọi profile đều có. Tắt riêng được cho từng profile.
 - **Môi trường riêng:** proxy, ngôn ngữ và trang mở sẵn của từng profile.
 - **Thùng rác:** profile đã xóa khôi phục được, kèm đăng nhập.
+- **Tự tối ưu theo máy:** chọn mức phù hợp với RAM, bộ xử lý và ổ cứng; chỉnh tay được hiệu ứng và chế độ tab ngủ.
+
+## Hiệu năng
+
+Mục **Hiệu năng** mặc định là **Tự động theo máy**. Thay đổi có hiệu lực với profile ở lần mở sau.
+
+| Mức | Tự chọn khi | Hiệu ứng | Tab lâu không dùng | Mở nhiều profile |
+|---|---|---|---|---|
+| Nhẹ | RAM từ 8 GB hoặc bộ xử lý từ 4 luồng trở xuống | Tắt | Ngủ, mức tối đa | Lần lượt, nghỉ 2,5 giây |
+| Cân bằng | RAM từ 16 GB hoặc bộ xử lý từ 8 luồng trở xuống | Nhanh gọn | Ngủ, mức vừa | Lần lượt, nghỉ 1 giây |
+| Đầy đủ | Máy mạnh hơn | Đầy đủ | Để Brave tự quyết | Ngay |
+
+Khi dữ liệu nằm trên ổ HDD, phần mềm nghỉ ít nhất 1,5 giây giữa hai lần mở. Khi RAM trống sắp hết, phần mềm hỏi trước khi mở thêm.
+
+Brave bị đen màn hình hoặc tự tắt thì bật **Chế độ tương thích** trong mục này. Nếu chính cửa sổ quản lý bị đen,
+hãy chạy `safe-mode.cmd`.
 
 ## Các profile tách biệt thế nào
 
@@ -33,6 +49,7 @@ workspace/
 │   ├── avatar
 │   └── browser/        toàn bộ dữ liệu Brave của profile này
 ├── extensions/         mã extension dùng chung
+├── settings.json       cài đặt hiệu năng
 └── trash/
 ```
 
@@ -42,6 +59,7 @@ Khi đặt proxy, phần mềm cũng chặn WebRTC đi vòng qua proxy.
 
 - Brave tự làm nhiễu một số dấu vân tay (như canvas) khác nhau ở mỗi profile. Phần mềm không giả mạo thêm thông tin
   thiết bị, nên các trang web vẫn có thể nhận ra các profile chạy trên cùng một máy.
+- Khi tắt hiệu ứng, trang web biết trình duyệt đang chọn giảm chuyển động.
 - Không đặt proxy thì mọi profile dùng chung địa chỉ IP.
 - Brave mã hóa đăng nhập theo tài khoản Windows. Chép `workspace/` sang máy khác thì phải đăng nhập lại.
 - Tuân thủ điều khoản của dịch vụ bạn dùng; nhiều nơi giới hạn số tài khoản mỗi người.
@@ -52,6 +70,7 @@ Khi đặt proxy, phần mềm cũng chặn WebRTC đi vòng qua proxy.
 brave_multi/
 ├── store.py         kho profile
 ├── browser.py       chạy và điều khiển cửa sổ Brave
+├── performance.py   chọn mức tối ưu theo cấu hình máy
 ├── extensions.py    kho extension chung
 ├── server.py        API nội bộ, chỉ nghe trên 127.0.0.1
 ├── fetch.py         tải và cập nhật Brave

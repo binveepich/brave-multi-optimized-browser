@@ -103,6 +103,15 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); outline
 .tile { width: 40px; height: 40px; flex: none; border-radius: 11px; display: grid; place-items: center; background: var(--c, var(--field)); overflow: hidden; font-weight: 650; }
 .row .tile[style] { color: #111; } .tile img { width: 100%; height: 100%; object-fit: contain; }
 
+/* Hiệu năng */
+.settings { display: grid; gap: 14px; max-width: 760px; } .settings .lead { margin-bottom: 4px; }
+.choice { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 4px 14px; min-width: 0; padding: 14px 16px; border: 0; border-radius: 13px; background: var(--card); }
+.choice legend { float: left; grid-column: 1 / -1; margin-bottom: 4px; font-size: 15px; font-weight: 620; }
+.choice label { display: flex; align-items: flex-start; gap: 10px; padding: 7px 8px; border-radius: 9px; cursor: pointer; } .choice label:hover { background: var(--field); }
+.choice input { flex: none; width: 17px; height: 17px; margin-top: 2px; padding: 0; accent-color: var(--accent); }
+.choice label:has([type=checkbox]) { grid-column: 1 / -1; }
+.choice b { display: block; font-weight: 500; } .choice small { color: var(--muted); font-size: 12.5px; } .choice .hint { grid-column: 1 / -1; padding: 4px 8px 0; }
+
 /* Thanh hàng loạt */
 .bulk { position: fixed; left: calc(50% + 112px); bottom: 22px; display: flex; align-items: center; gap: 8px; padding: 9px 10px 9px 18px; border-radius: 15px;
   background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow); transform: translate(-50%, 160%); visibility: hidden; transition: transform .42s var(--out), visibility .42s; }
@@ -143,4 +152,8 @@ dialog::backdrop { background: rgb(0 0 0 / .5); animation: fade .2s; } @keyframe
 
 ::view-transition-group(*) { animation-duration: .34s; animation-timing-function: var(--out); }
 @media (max-width: 900px) { .side { width: 176px; } .top { flex-wrap: wrap; } .top h1 { flex-basis: 100%; } .top input { flex: 1; width: 160px; } .bulk { left: 50%; } }
+[data-motion=reduced] *, [data-motion=reduced] ::before, [data-motion=reduced] ::after, [data-motion=reduced] ::backdrop { animation-duration: .12s !important; animation-delay: 0s !important;
+  animation-iteration-count: 1 !important; transition-duration: .1s !important; }
+[data-motion=reduced]::view-transition-group(*) { animation-duration: .14s; }
+[data-motion=off] *, [data-motion=off] ::before, [data-motion=off] ::after, [data-motion=off] ::backdrop { animation: none !important; transition: none !important; }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after, ::backdrop { animation: none !important; transition: none !important; } }

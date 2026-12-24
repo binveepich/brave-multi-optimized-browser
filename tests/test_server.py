@@ -66,12 +66,32 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.call("POST", "/api/nope", {})[0], 404)
         self.assertEqual(self.call("GET", "/../store.py")[0], 404)
 
+    def test_performance_settings(self):
+        self.assertEqual(self.call("POST", "/api/performance", {"changes": {"mode": "light"}})[0], 200)
+        shown = self.call("GET", "/api/state")[1]["performance"]
+        self.assertEqual((shown["settings"]["mode"], shown["plan"]["mode"]), ("light", "light"))
+        self.assertEqual(self.call("POST", "/api/performance", {"changes": {"mode": "x"}})[0], 400)
+        self.assertTrue(self.call("POST", "/api/memory", {"count": 10 ** 6})[1]["result"]["low"])
+
+    def test_reports_brave_that_dies_right_after_opening(self):
+        pid, = self.store.create(["A"])
+        api = self.server.api
+        for code, running, crashed in ((0, False, []), (1, True, []), (1, False, [pid])):
+            with self.subTest(code=code, running=running):
+                self.running = {self.store.browser_dir(pid)} if running else set()
+                process = mock.Mock()
+                process.wait.return_value = code
+                api._watch(pid, process)
+                self.assertEqual(self.call("GET", "/api/state")[1]["crashed"], crashed)
+        self.call("POST", "/api/dismiss")
+        self.assertEqual(api.state()["crashed"], [])
+
 
 class CommandTest(unittest.TestCase):
     def test_proxy_and_extensions(self):
         profile = {"name": "A", "lang": "vi", "proxy": "socks5://h.example:1", "urls": ["https://a.example"]}
-        args = Brave("app").command(profile, "D", ["E1", "E2"])
-        for arg in ("--user-data-dir=D", "--lang=vi", "--proxy-server=socks5://h.example:1", "--load-extension=E1,E2"):
+        args = Brave("app").command(profile, "D", ["E1", "E2"], ("--x",))
+        for arg in ("--x", "--user-data-dir=D", "--lang=vi", "--proxy-server=socks5://h.example:1", "--load-extension=E1,E2"):
             self.assertIn(arg, args)
         self.assertTrue(any("webrtc" in a for a in args))
         self.assertEqual(args[-1], "https://a.example")
