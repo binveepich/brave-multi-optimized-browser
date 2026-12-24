@@ -6,6 +6,7 @@ import http.server
 import json
 import os
 import queue
+import subprocess
 import sys
 import tempfile
 import threading
@@ -53,9 +54,58 @@ def until(what, condition, seconds=15):
         time.sleep(.1)
 
 
-def main():
+def serve():
     web = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Page)
     threading.Thread(target=web.serve_forever, daemon=True).start()
+    return web
+
+
+def check_start_pages():
+    """Mở lại nhiều lần: trang mở sẵn không nhân lên, tab người dùng tự mở vẫn còn."""
+    page = f"http://127.0.0.1:{serve().server_port}/?"
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as root:
+        store, brave = Store(root), Brave(os.path.join(BASE, "app"))
+        api = Api(store, brave, Extensions(root))
+        pid, = api.do_create(["Thử tab"], {})
+        api.do_update([pid], {"urls": [page + "start"]})
+        folder = store.browser_dir(pid)
+
+        def tabs(count):
+            """Tên các trang vừa tải: chờ đủ số trang, rồi chờ thêm xem có trang thừa không."""
+            names = [reports.get(timeout=20)[0] for _ in range(count)]
+            time.sleep(4)
+            while not reports.empty():
+                names.append(reports.get()[0])
+            return sorted(names)
+
+        def close():
+            api.do_close(pid)
+            until("Brave đóng", lambda: not api.running(), 20)
+            time.sleep(1)
+
+        try:
+            api.do_open(pid)
+            assert tabs(1) == ["start"], "profile mới mở trang mở sẵn"
+            subprocess.run([brave.exe, f"--user-data-dir={folder}", page + "own"], check=True, timeout=20)
+            assert tabs(1) == ["own"], "người dùng tự mở thêm một tab"
+            for _ in range(2):
+                close()
+                api.do_open(pid)
+                found = tabs(2)
+                assert found == ["own", "start"], f"mở lại giữ đúng một bản mỗi tab: {found}"
+            close()
+            api.do_update([pid], {"urls": [page + "start", page + "new"]})
+            api.do_open(pid)
+            found = tabs(3)
+            assert found == ["new", "own", "start"], f"trang mới thêm vào profile được mở: {found}"
+            print("Đạt: trang mở sẵn không nhân lên khi mở lại, tab của người dùng còn nguyên.")
+        finally:
+            browser.close(folder)
+            time.sleep(2)
+
+
+def main():
+    web = serve()
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as root:
         store, extensions = Store(root), Extensions(root)
         api = Api(store, Brave(os.path.join(BASE, "app")), extensions)
@@ -111,3 +161,4 @@ def main():
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     main()
+    check_start_pages()
