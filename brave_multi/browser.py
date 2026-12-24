@@ -5,6 +5,7 @@ import json
 import math
 import os
 import re
+import struct
 import subprocess
 from ctypes import wintypes
 
@@ -23,6 +24,8 @@ user32.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND] + [ctypes.c_int] *
 ENUM_PROC = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
 user32.EnumWindows.argtypes = [ENUM_PROC, wintypes.LPARAM]
 HWND_MESSAGE, WM_CLOSE, SW_RESTORE, SPI_GETWORKAREA = -3, 0x0010, 9, 0x0030
+OPENED_URLS = "brave_multi_urls"
+RESTORE_TABS = 1  # "Tiếp tục từ nơi bạn đã dừng lại", mặc định của Brave
 
 
 def find_pid(user_data_dir):
@@ -66,6 +69,59 @@ def close(user_data_dir):
     pid = find_pid(user_data_dir)
     for hwnd in windows_of(pid) if pid else []:
         user32.PostMessageW(hwnd, WM_CLOSE, 0, 0)
+
+
+def _session_tabs(data):
+    """Địa chỉ của các tab còn mở trong một file phiên của Chromium (SNSS)."""
+    if data[:4] != b"SNSS" or struct.unpack_from("<i", data, 4)[0] not in (1, 3):
+        raise ValueError("định dạng lạ")
+    urls, window_of, pos = {}, {}, 8
+    while pos + 3 <= len(data):
+        size, command = struct.unpack_from("<HB", data, pos)
+        body = data[pos + 3:pos + 2 + size]
+        pos += 2 + size
+        if size == 0 or pos > len(data):
+            break  # Brave tắt giữa lúc ghi
+        if command == 0:  # tab thuộc cửa sổ nào
+            window, tab = struct.unpack_from("<ii", body)
+            window_of[tab] = window
+        elif command == 6:  # tab đi tới một địa chỉ
+            tab, _, length = struct.unpack_from("<iii", body, 4)
+            urls.setdefault(tab, []).append(body[16:16 + length].decode("utf-8", "replace"))
+        elif command == 16:  # đóng tab
+            urls.pop(struct.unpack_from("<i", body)[0], None)
+        elif command == 17:  # đóng cửa sổ
+            closed = struct.unpack_from("<i", body)[0]
+            urls = {t: u for t, u in urls.items() if window_of.get(t) != closed}
+    return list(urls.values())
+
+
+def has_tabs_to_restore(user_data_dir):
+    """Lần mở tới Brave có tab cũ để khôi phục không, kể cả qua nút Khôi phục sau khi tắt đột ngột."""
+    profile_dir = os.path.join(user_data_dir, "Default")
+    secure = os.path.join(profile_dir, "Secure Preferences")
+    files = glob.glob(os.path.join(glob.escape(profile_dir), "Sessions", "Session_*"))
+    if not files:
+        return False
+    try:
+        session = read_json(secure).get("session", {}) if os.path.exists(secure) else {}
+        if session.get("restore_on_startup", RESTORE_TABS) != RESTORE_TABS:
+            return False
+        with open(max(files), "rb") as f:
+            tabs = _session_tabs(f.read())
+    except (AppError, OSError, ValueError, struct.error):
+        return True  # không đọc được thì coi như có, để không mở trùng
+    return any(not re.match(r"(chrome|brave)://(newtab|new-tab-page)\b", url) for urls in tabs for url in urls)
+
+
+def start_pages(profile, user_data_dir):
+    """Trang cần mở lần này. Brave tự khôi phục tab cũ, nên khi đó chỉ mở trang mới thêm vào profile."""
+    if not has_tabs_to_restore(user_data_dir):
+        return profile["urls"]
+    prefs_path = os.path.join(user_data_dir, "Default", "Preferences")
+    prefs = read_json(prefs_path) if os.path.exists(prefs_path) else {}
+    opened = prefs.get(OPENED_URLS, profile["urls"])
+    return [url for url in profile["urls"] if url not in opened]
 
 
 def tile(user_data_dirs):
@@ -121,7 +177,7 @@ class Brave:
                 raise AppError("Đường dẫn cài đặt có dấu phẩy nên Brave không nạp được extension. "
                                "Hãy chuyển phần mềm sang thư mục khác.")
             args.append("--load-extension=" + ",".join(extension_dirs))
-        return args + profile["urls"]
+        return args + start_pages(profile, user_data_dir)
 
     def open(self, profile, user_data_dir, extension_dirs=()):
         if not self.installed:
@@ -145,6 +201,7 @@ class Brave:
         prefs = {} if new else read_json(prefs_path)
         before = json.dumps(prefs)
         prefs.setdefault("profile", {})["name"] = profile["name"]
+        prefs[OPENED_URLS] = profile.get("urls", [])
         # Chỉ đổi màu cửa sổ khi màu profile đổi, để giữ giao diện người dùng tự chọn trong Brave.
         if prefs.get("brave_multi_color") != profile["color"]:
             prefs["brave_multi_color"] = profile["color"]
