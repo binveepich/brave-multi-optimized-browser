@@ -104,6 +104,48 @@ def check_start_pages():
             time.sleep(2)
 
 
+def check_windows():
+    """Đóng profile có nhiều cửa sổ rồi mở lại: đủ cửa sổ, đủ tab, còn cookie."""
+    page = f"http://127.0.0.1:{serve().server_port}/?"
+    names = {"tab1", "tab2", "window2"}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as root:
+        store, brave = Store(root), Brave(os.path.join(BASE, "app"))
+        api = Api(store, brave, Extensions(root))
+        pid, = api.do_create(["Thử cửa sổ"], {})
+        api.do_update([pid], {"urls": [page + "tab1"]})
+        folder = store.browser_dir(pid)
+
+        def pages():
+            try:
+                return dict(reports.get(timeout=20) for _ in names)
+            except queue.Empty:
+                raise AssertionError("mất tab khi đóng profile có nhiều cửa sổ") from None
+
+        try:
+            api.do_open(pid)
+            before = dict([reports.get(timeout=20)])
+            for args in ([page + "tab2"], ["--new-window", page + "window2"]):
+                subprocess.run([brave.exe, f"--user-data-dir={folder}", *args], check=True, timeout=20)
+                before.update([reports.get(timeout=20)])
+            for _ in range(2):
+                api.do_close(pid)
+                until("Brave đóng", lambda: not api.running(), 20)
+                time.sleep(1)
+                with open(os.path.join(folder, "Default", "Preferences"), encoding="utf-8") as f:
+                    assert json.load(f)["profile"]["exit_type"] == "Normal", "Brave không coi là tắt đột ngột"
+                api.do_open(pid)
+                after = pages()
+                assert set(after) == names, f"mở lại đủ tab: {set(after)}"
+                assert len(browser.main_windows(browser.find_pid(folder))) == 2, "mở lại đủ hai cửa sổ"
+                # Trang tải đầu tiên phải thấy cookie mà lần trước ghi sau cùng.
+                assert {p["now"] for p in before.values()} & {p["cookie"] for p in after.values()}, "còn cookie"
+                before = after
+            print("Đạt: đóng profile có nhiều cửa sổ rồi mở lại vẫn đủ cửa sổ, tab và cookie.")
+        finally:
+            browser.close(folder)
+            time.sleep(2)
+
+
 def main():
     web = serve()
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as root:
@@ -162,3 +204,4 @@ if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     main()
     check_start_pages()
+    check_windows()
