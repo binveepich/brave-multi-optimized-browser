@@ -9,3 +9,18 @@
 /*.syso
 /*.exe
 /versioninfo.json
+
+# Profile manager: personal data (cookies, passwords, history)
+/[Dd]ata/
+/Profile-Trash/
+/profiles.json
+/reg/
+/log/
+*.log
+*.tmp
+
+# Brave Portable, fetched by get_brave.py
+/app/
+/portapp.json
+/.brave-download/
+__pycache__/
