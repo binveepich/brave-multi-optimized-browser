@@ -1,26 +1,14 @@
-# Intellij
-/.idea
-/*.iml
-
-# App
-/.dev
-/bin
-/vendor
-/*.syso
-/*.exe
-/versioninfo.json
-
-# Profile manager: personal data (cookies, passwords, history)
+# Dữ liệu cá nhân: cookie, mật khẩu, lịch sử của mọi profile
+/workspace/
 /[Dd]ata/
 /Profile-Trash/
 /profiles.json
-/reg/
-/log/
-*.log
-*.tmp
 
-# Brave Portable, fetched by get_brave.py
+# Brave, tải bằng start.cmd
 /app/
-/portapp.json
 /.brave-download/
+
 __pycache__/
+*.tmp
+*.log
+.env

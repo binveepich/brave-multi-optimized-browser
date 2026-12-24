@@ -1,0 +1,113 @@
+"""Thử với Brave thật: mở vài cửa sổ trong khoảng 30 giây trên dữ liệu tạm rồi tự đóng.
+
+python tests/check_brave.py
+"""
+import http.server
+import json
+import os
+import queue
+import sys
+import tempfile
+import threading
+import time
+
+BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, BASE)
+from brave_multi import browser  # noqa: E402
+from brave_multi.browser import Brave  # noqa: E402
+from brave_multi.extensions import Extensions  # noqa: E402
+from brave_multi.server import Api  # noqa: E402
+from brave_multi.store import Store  # noqa: E402
+from tests.test_extensions import package  # noqa: E402
+
+PAGE = b"""<!doctype html><title>check</title><script>
+const c=document.createElement('canvas');c.width=300;c.height=80;const x=c.getContext('2d');
+x.font='20px Arial';x.fillStyle='#f60';x.fillRect(0,0,150,60);x.fillStyle='#069';x.fillText('check',5,40);
+let canvas=0;for(const k of c.toDataURL())canvas=(canvas*31+k.charCodeAt(0))|0;
+const cookie=document.cookie;document.cookie='who='+Math.random()+';max-age=9999';
+setTimeout(()=>fetch('/report'+location.search,{method:'POST',body:JSON.stringify(
+{canvas,cookie,now:document.cookie,lang:navigator.language,ext:document.documentElement.dataset.ext||null})}),1500)</script>"""
+reports = queue.Queue()
+
+
+class Page(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(PAGE)
+
+    def do_POST(self):
+        reports.put((self.path.split("?")[1], json.loads(self.rfile.read(int(self.headers["Content-Length"])))))
+        self.send_response(204)
+        self.end_headers()
+
+    def log_message(self, *_):
+        pass
+
+
+def until(what, condition, seconds=15):
+    end = time.monotonic() + seconds
+    while not condition():
+        if time.monotonic() > end:
+            raise AssertionError("Hết giờ chờ: " + what)
+        time.sleep(.1)
+
+
+def main():
+    web = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Page)
+    threading.Thread(target=web.serve_forever, daemon=True).start()
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as root:
+        store, extensions = Store(root), Extensions(root)
+        api = Api(store, Brave(os.path.join(BASE, "app")), extensions)
+        ext = extensions.add(package({"manifest_version": 3, "name": "Check", "version": "1", "content_scripts": [
+            {"matches": ["http://127.0.0.1/*"], "js": ["c.js"]}]},
+            **{"c.js": "document.documentElement.dataset.ext=chrome.runtime.id"}), True)
+        a, b = api.do_create(["Thử A", "Thử B"], {})
+        api.do_update([a], {"lang": "fr"})
+        api.do_update([b], {"ext_off": [ext]})
+        for pid in (a, b):
+            api.do_update([pid], {"urls": [f"http://127.0.0.1:{web.server_port}/?{pid}"]})
+        dirs = [store.browser_dir(p) for p in (a, b)]
+
+        def visit(*ids):
+            for pid in ids:
+                api.do_open(pid)
+            return dict(reports.get(timeout=20) for _ in ids)
+
+        def close(*ids):
+            for pid in ids:
+                api.do_close(pid)
+            until("Brave đóng", lambda: not api.running(), 20)
+
+        try:
+            first = visit(a, b)
+            print(json.dumps(first, indent=1))
+            assert set(api.running()) == {a, b}, "nhận biết profile đang chạy"
+            assert browser.find_pid(dirs[0]) != browser.find_pid(dirs[1]), "mỗi profile một tiến trình"
+            assert first[a]["cookie"] == first[b]["cookie"] == "", "profile mới không có cookie"
+            assert first[a]["now"] != first[b]["now"], "cookie tách riêng"
+            assert first[a]["canvas"] != first[b]["canvas"], "canvas khác nhau"
+            assert first[a]["lang"].startswith("fr") and not first[b]["lang"].startswith("fr"), "ngôn ngữ riêng"
+            assert (first[a]["ext"], first[b]["ext"]) == (ext, None), "extension chung, tắt được từng profile"
+            assert api.do_tile() == 2, "xếp cửa sổ"
+            close(a, b)
+            until("dọn khóa", lambda: not browser.find_pid(dirs[0]))
+            second = visit(a)[a]
+            assert first[a]["now"] in second["cookie"], "cookie còn sau khi đóng và mở lại"
+            close(a)
+            time.sleep(1)
+            with open(os.path.join(dirs[0], "Default", "Preferences"), encoding="utf-8") as f:
+                prefs = json.load(f)
+            assert prefs["profile"]["name"] == "Thử A" and prefs["brave_multi_color"], "tên và màu trong Brave"
+            api.do_trash(a)
+            api.do_restore(a)
+            print("Đạt: tách biệt, tên và màu, giữ phiên, extension chung, ngôn ngữ, đóng, xếp cửa sổ, thùng rác.")
+        finally:
+            for d in dirs:
+                browser.close(d)
+            time.sleep(2)
+
+
+if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")
+    main()

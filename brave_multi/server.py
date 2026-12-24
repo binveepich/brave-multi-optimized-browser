@@ -1,0 +1,182 @@
+"""Máy chủ nội bộ cho giao diện. Chỉ nghe trên 127.0.0.1 và đòi mã bí mật mỗi lần chạy."""
+import base64
+import binascii
+import hmac
+import json
+import os
+import secrets
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlsplit
+
+from . import browser
+from .extensions import MAX_PACKAGE
+from .store import AppError, image_type
+
+UI_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui")
+UI_FILES = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
+            "/style.css": ("style.css", "text/css"), "/icon.svg": ("icon.svg", "image/svg+xml")}
+MAX_JSON = 4 * 1024 * 1024
+
+
+class Api:
+    """Mỗi phương thức do_* là một thao tác giao diện gọi được qua POST /api/<tên>."""
+
+    def __init__(self, store, brave, extensions):
+        self.store, self.brave, self.extensions = store, brave, extensions
+
+    def running(self):
+        return [p for p in list(self.store.profiles) if browser.find_pid(self.store.browser_dir(p))]
+
+    def state(self):
+        running = set(self.running())
+        return {
+            "profiles": [{**p, "running": p["id"] in running, "avatar": self.store.avatar_version(p["id"])}
+                         for p in list(self.store.profiles.values())],
+            "extensions": self.extensions.list(),
+            "trash": [{"id": p["id"], "name": p["name"], "color": p["color"], "emoji": p["emoji"]}
+                      for p in self.store.trashed()],
+            "brave": self.brave.version,
+            "warnings": self.store.broken,
+        }
+
+    def _stopped(self, pid, action):
+        if browser.find_pid(self.store.browser_dir(pid)):
+            raise AppError(f"Hãy đóng profile “{self.store.get(pid)['name']}” trước khi {action}.")
+
+    def do_create(self, names, fields):
+        return self.store.create(names, fields)
+
+    def do_update(self, ids, changes):
+        self.store.update(ids, changes)
+
+    def do_avatar(self, id, data):
+        try:
+            raw = None if data is None else base64.b64decode(data, validate=True)
+        except (binascii.Error, ValueError, TypeError):
+            raise AppError("Ảnh không hợp lệ.") from None
+        self.store.set_avatar(id, raw)
+
+    def do_open(self, id):
+        with self.store.lock:
+            profile = self.store.get(id)
+            self.brave.open(profile, self.store.browser_dir(id), self.extensions.dirs(profile["ext_off"]))
+            self.store.touch(id)
+
+    def do_close(self, id):
+        browser.close(self.store.browser_dir(id))
+
+    def do_tile(self):
+        return browser.tile([self.store.browser_dir(p) for p in self.running()])
+
+    def do_duplicate(self, id):
+        return self.store.duplicate(id)
+
+    def do_trash(self, id):
+        with self.store.lock:
+            self._stopped(id, "xóa")
+            self.store.trash(id)
+
+    def do_restore(self, id):
+        self.store.restore(id)
+
+    def do_purge(self, id):
+        self.store.purge(id)
+
+    def do_ext_add(self, link):
+        with self.store.lock:
+            return self.extensions.add_from_store(link, self.brave.version, not self.running())
+
+    def do_ext_remove(self, id):
+        with self.store.lock:
+            if self.running():
+                raise AppError("Hãy đóng mọi profile trước khi gỡ extension.")
+            self.extensions.remove(id)
+
+    def upload_extension(self, data):
+        with self.store.lock:
+            return self.extensions.add(data, not self.running())
+
+
+class Handler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, *_):
+        pass
+
+    def reply(self, status, body=b"", mime="application/json", cache="no-store"):
+        self.send_response(status)
+        self.send_header("Content-Type", mime + ("; charset=utf-8" if "image" not in mime else ""))
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", cache)
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Cross-Origin-Resource-Policy", "same-origin")
+        self.send_header("Content-Security-Policy",
+                         "default-src 'self'; img-src 'self' blob: data:; frame-ancestors 'none'")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def json(self, status, value):
+        self.reply(status, json.dumps(value, ensure_ascii=False).encode("utf-8"))
+
+    def allowed(self, token):
+        # Kiểm tra Host để trang web không giả tên miền trỏ về 127.0.0.1.
+        return (self.headers.get("Host") == f"127.0.0.1:{self.server.server_port}"
+                and hmac.compare_digest(token.encode(), self.server.token.encode()))
+
+    def do_GET(self):
+        url = urlsplit(self.path)
+        if url.path in UI_FILES:
+            name, mime = UI_FILES[url.path]
+            with open(os.path.join(UI_DIR, name), "rb") as f:
+                return self.reply(200, f.read(), mime)
+        token = self.headers.get("X-Token") or parse_qs(url.query).get("k", [""])[0]
+        if not self.allowed(token):
+            return self.json(403, {"error": "Phiên làm việc đã hết. Hãy mở lại phần mềm."})
+        api, parts = self.server.api, url.path.strip("/").split("/")
+        try:
+            if url.path == "/api/state":
+                return self.json(200, api.state())
+            if len(parts) == 2 and parts[0] in ("avatar", "exticon"):
+                path = (api.store.path(parts[1], "avatar") if parts[0] == "avatar"
+                        else api.extensions.icon(parts[1]))
+                if path and os.path.isfile(path):
+                    with open(path, "rb") as f:
+                        data = f.read()
+                    if image_type(data):
+                        return self.reply(200, data, image_type(data), "private, max-age=86400")
+        except AppError as e:
+            return self.json(400, {"error": str(e)})
+        self.json(404, {"error": "Không tìm thấy."})
+
+    def do_POST(self):
+        size = self.headers.get("Content-Length", "")
+        upload = self.path == "/api/ext_upload"
+        # Chỉ nhận mã qua header: trang web khác không gửi được header này.
+        if not self.allowed(self.headers.get("X-Token", "")):
+            self.close_connection = True
+            return self.json(403, {"error": "Phiên làm việc đã hết. Hãy mở lại phần mềm."})
+        if not size.isdigit() or int(size) > (MAX_PACKAGE if upload else MAX_JSON):
+            self.close_connection = True
+            return self.json(413, {"error": "Dữ liệu gửi lên quá lớn."})
+        body, api = self.rfile.read(int(size)), self.server.api
+        try:
+            if upload:
+                return self.json(200, {"result": api.upload_extension(body)})
+            action = getattr(api, "do_" + self.path.removeprefix("/api/"), None)
+            if not action:
+                return self.json(404, {"error": "Không tìm thấy."})
+            self.json(200, {"result": action(**json.loads(body or b"{}"))})
+        except AppError as e:
+            self.json(400, {"error": str(e)})
+        except (TypeError, ValueError) as e:
+            self.json(400, {"error": f"Yêu cầu không hợp lệ: {e}"})
+        except OSError as e:
+            self.json(500, {"error": f"Lỗi hệ thống: {e}"})
+
+
+def make_server(api, port=0):
+    server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    server.daemon_threads = True
+    server.api, server.token = api, secrets.token_urlsafe(32)
+    return server
