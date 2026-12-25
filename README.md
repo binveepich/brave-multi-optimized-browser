@@ -2,7 +2,7 @@
 
 ![Brave Multi-Optimized Browser: many accounts on one PC, each in its own separate Brave](docs/images/banner.png)
 
-**Brave Multi-Optimized Browser (BMOB)** is an all-in-one manager for many accounts on Windows. Each account gets its own
+**Brave Multi-Optimized Browser (BmoB)** is an all-in-one manager for many accounts on Windows. Each account gets its own
 Brave browser, so cookies and logins never mix, and you control all of them from one window.
 
 ![Searching for two client profiles, selecting both and opening them together](docs/images/demo.gif)
@@ -65,7 +65,7 @@ When a proxy is set, WebRTC is also kept from bypassing it.
 
 **Limits to know about**
 
-- Brave slightly changes some fingerprints (such as canvas) in each profile. BMOB does not fake any other
+- Brave slightly changes some fingerprints (such as canvas) in each profile. BmoB does not fake any other
   device details, so websites may still recognize that profiles run on the same PC.
 - When animations are off, websites are told that the browser prefers reduced motion.
 - Without a proxy, all profiles share the same IP address.
@@ -82,7 +82,7 @@ The **Performance** page is set to **Automatic for this PC** by default. Changes
 | Balanced | 16 GB of RAM or less, or 8 CPU threads or fewer | Fast | Sleep, medium | One by one, 1 second apart |
 | Full | The PC is faster than that | Full | Up to Brave | Right away |
 
-If the data is on a hard disk (HDD), profiles open at least 1.5 seconds apart. When RAM is running out, BMOB asks
+If the data is on a hard disk (HDD), profiles open at least 1.5 seconds apart. When RAM is running out, BmoB asks
 before opening more.
 
 If Brave shows a black screen or closes by itself, turn on **Compatibility mode** on this page. If the manager window

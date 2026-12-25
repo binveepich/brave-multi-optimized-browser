@@ -1,10 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 420" font-family="Segoe UI, Helvetica, Arial, sans-serif" role="img" aria-label="BMOB opens each profile as its own Brave with its own data folder; extension code is shared">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 420" font-family="Segoe UI, Helvetica, Arial, sans-serif" role="img" aria-label="BmoB opens each profile as its own Brave with its own data folder; extension code is shared">
   <defs>
     <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10z" fill="#ff5b2e"/></marker>
   </defs>
   <rect width="960" height="420" rx="16" fill="#121417"/>
   <rect x="34" y="100" width="210" height="110" rx="14" fill="#ff5b2e"/>
-  <text x="139" y="150" fill="#1a0d08" font-size="22" font-weight="700" text-anchor="middle">BMOB</text>
+  <text x="139" y="150" fill="#1a0d08" font-size="22" font-weight="700" text-anchor="middle">BmoB</text>
   <text x="139" y="178" fill="#1a0d08" font-size="15" text-anchor="middle">manager window</text>
   <rect x="34" y="290" width="210" height="92" rx="14" fill="#1b1e23" stroke="#2f343c" stroke-width="1.5"/>
   <text x="139" y="331" fill="#eceef1" font-size="17" font-weight="600" text-anchor="middle">Shared extensions</text>

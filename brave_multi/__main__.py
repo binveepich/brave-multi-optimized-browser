@@ -45,7 +45,7 @@ def close_window(ui_data):
     end = time.monotonic() + 10
     while browser.find_pid(ui_data):
         if time.monotonic() > end:
-            raise AppError(tr("Close the open BMOB window and try again."))
+            raise AppError(tr("Close the open BmoB window and try again."))
         time.sleep(.1)
 
 

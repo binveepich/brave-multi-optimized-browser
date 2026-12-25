@@ -1,10 +1,10 @@
 [English](README.md) | **Tiếng Việt**
 
-![Brave Multi-Optimized Browser (BMOB)](docs/images/banner.png)
+![Brave Multi-Optimized Browser (BmoB)](docs/images/banner.png)
 
-**Brave Multi-Optimized Browser (BMOB)** là phần mềm all-in-one để quản lý nhiều tài khoản trên Windows, mỗi tài khoản một trình duyệt Brave tách biệt.
+**Brave Multi-Optimized Browser (BmoB)** là phần mềm all-in-one để quản lý nhiều tài khoản trên Windows, mỗi tài khoản một trình duyệt Brave tách biệt.
 
-![Màn hình chính của BMOB](docs/images/main-vi.png)
+![Màn hình chính của BmoB](docs/images/main-vi.png)
 
 Lần đầu mở, giao diện là tiếng Anh. Chọn **Tiếng Việt** ở góc dưới bên trái để đổi.
 
