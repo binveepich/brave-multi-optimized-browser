@@ -1,8 +1,8 @@
 Closes #
 
-## Thay đổi
+## Changes
 
-## Kiểm tra
+## Checks
 
 - [ ] `python -m unittest`
-- [ ] Không có bí mật hay dữ liệu cá nhân trong thay đổi
+- [ ] No secrets or personal data in the changes

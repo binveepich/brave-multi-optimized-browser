@@ -6,7 +6,7 @@ from brave_multi import browser
 
 class CloseTest(unittest.TestCase):
     def close(self, windows):
-        """windows: {hwnd: (cửa sổ chủ, luôn nổi)}, theo thứ tự từ trên xuống."""
+        """windows: {hwnd: (owner window, always on top)}, from top to bottom."""
         with mock.patch.object(browser, "find_pid", return_value=1), \
                 mock.patch.object(browser, "windows_of", return_value=list(windows)), \
                 mock.patch.object(browser, "user32") as user32:

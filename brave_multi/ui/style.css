@@ -20,7 +20,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-/* Thanh bên */
+/* Sidebar */
 .side { width: 224px; flex: none; padding: 20px 12px; background: var(--side); display: flex; flex-direction: column; min-height: 0; }
 .brand { white-space: nowrap; display: flex; align-items: center; gap: 10px; padding: 0 8px 20px; font-size: 17px; }
 .side h2 { font-size: 13px; font-weight: 600; color: var(--muted); padding: 22px 10px 6px; }
@@ -32,9 +32,10 @@ button { cursor: pointer; }
 .side nav button:hover { background: var(--field); }
 .side nav button[aria-current=true] { background: var(--field); font-weight: 600; padding-left: 16px; box-shadow: inset 3px 0 var(--accent); }
 .count { color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
-.version { margin-top: auto; padding: 14px 10px 0; color: var(--muted); font-size: 12px; }
+.language { margin-top: auto; flex: none; }
+.version { padding: 10px 10px 0; color: var(--muted); font-size: 12px; }
 
-/* Khung chính */
+/* Main area */
 main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .top { display: flex; align-items: center; gap: 10px; padding: 20px 26px 14px; }
 .top h1 { font-size: 21px; font-weight: 650; margin-right: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -50,7 +51,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); outline
 #view { flex: 1; overflow-y: auto; padding: 8px 26px 110px; outline: none; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(214px, 1fr)); gap: 18px; }
 
-/* Thẻ profile */
+/* Profile cards */
 .card { --c: #7c8cff; position: relative; background: var(--card); border-radius: 18px; padding: 0 14px 14px; text-align: center;
   transition: transform .3s var(--out), box-shadow .3s, outline-color .2s; outline: 2px solid transparent; }
 .card::before { content: ""; display: block; height: 84px; margin: 0 -14px; border-radius: 18px 18px 0 0;
@@ -93,7 +94,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); outline
 .orbit { width: 104px; height: 104px; margin-bottom: 8px; animation: bob 3.4s ease-in-out infinite; }
 @keyframes bob { 50% { transform: translateY(-9px) rotate(-3deg); } }
 
-/* Extension và thùng rác */
+/* Extensions and trash */
 .lead { color: var(--muted); max-width: 72ch; margin-bottom: 16px; }
 .adder { display: flex; gap: 10px; margin-bottom: 20px; max-width: 760px; }
 .rows { display: grid; gap: 8px; max-width: 760px; }
@@ -103,7 +104,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); outline
 .tile { width: 40px; height: 40px; flex: none; border-radius: 11px; display: grid; place-items: center; background: var(--c, var(--field)); overflow: hidden; font-weight: 650; }
 .row .tile[style] { color: #111; } .tile img { width: 100%; height: 100%; object-fit: contain; }
 
-/* Hiệu năng */
+/* Performance */
 .settings { display: grid; gap: 14px; max-width: 760px; } .settings .lead { margin-bottom: 4px; }
 .choice { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 4px 14px; min-width: 0; padding: 14px 16px; border: 0; border-radius: 13px; background: var(--card); }
 .choice legend { float: left; grid-column: 1 / -1; margin-bottom: 4px; font-size: 15px; font-weight: 620; }
@@ -112,13 +113,13 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); outline
 .choice label:has([type=checkbox]) { grid-column: 1 / -1; }
 .choice b { display: block; font-weight: 500; } .choice small { color: var(--muted); font-size: 12.5px; } .choice .hint { grid-column: 1 / -1; padding: 4px 8px 0; }
 
-/* Thanh hàng loạt */
+/* Bulk bar */
 .bulk { position: fixed; left: calc(50% + 112px); bottom: 22px; display: flex; align-items: center; gap: 8px; padding: 9px 10px 9px 18px; border-radius: 15px;
   background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow); transform: translate(-50%, 160%); visibility: hidden; transition: transform .42s var(--out), visibility .42s; }
 .bulk.on { transform: translate(-50%, 0); visibility: visible; }
 .bulk b { margin-right: 8px; white-space: nowrap; font-weight: 600; }
 
-/* Hộp thoại */
+/* Dialogs */
 dialog { border: 0; padding: 0; color: inherit; background: var(--card); }
 dialog::backdrop { background: rgb(0 0 0 / .5); animation: fade .2s; } @keyframes fade { from { opacity: 0; } }
 .drawer { margin: 0 0 0 auto; width: 430px; max-width: 100vw; height: 100vh; max-height: none; box-shadow: var(--shadow); }

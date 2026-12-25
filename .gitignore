@@ -1,10 +1,10 @@
-# Dữ liệu cá nhân: cookie, mật khẩu, lịch sử của mọi profile
+# Personal data: cookies, passwords and history of every profile
 /workspace/
 /[Dd]ata/
 /Profile-Trash/
 /profiles.json
 
-# Brave, tải bằng start.cmd
+# Brave, downloaded by start.cmd
 /app/
 /.brave-download/
 

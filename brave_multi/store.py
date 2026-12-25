@@ -1,9 +1,9 @@
-"""Kho profile. Mỗi profile là một thư mục độc lập:
+"""Profile storage. Each profile is an independent folder:
 
 workspace/profiles/<id>/
-    profile.json    tên, nhóm, nhãn, màu, proxy, ngôn ngữ...
-    avatar          ảnh đại diện (không bắt buộc)
-    browser/        toàn bộ dữ liệu Brave của riêng profile này
+    profile.json    name, group, label, color, proxy, language...
+    avatar          picture (optional)
+    browser/        all Brave data of this profile
 """
 import json
 import os
@@ -14,9 +14,11 @@ import time
 import uuid
 from urllib.parse import urlsplit
 
+from .i18n import tr
+
 
 class AppError(Exception):
-    """Lỗi có thông báo hiển thị được cho người dùng."""
+    """An error whose message can be shown to the user."""
 
 
 DEFAULTS = {
@@ -41,14 +43,14 @@ def read_json(path):
         with open(path, encoding="utf-8") as f:
             data = json.load(f)
     except (OSError, ValueError) as e:
-        raise AppError(f"Không đọc được {path}: {e}") from e
+        raise AppError(tr("Could not read {path}: {error}", path=path, error=e)) from e
     if not isinstance(data, dict):
-        raise AppError(f"Nội dung không hợp lệ: {path}")
+        raise AppError(tr("Unexpected content in {path}", path=path))
     return data
 
 
 def write_bytes(path, data):
-    """Ghi ra file tạm rồi thay thế, để mất điện giữa chừng không làm hỏng file."""
+    """Write a temporary file, then swap it in, so a power cut cannot corrupt the file."""
     tmp = f"{path}.{uuid.uuid4().hex[:8]}.tmp"
     try:
         with open(tmp, "wb") as f:
@@ -59,7 +61,7 @@ def write_bytes(path, data):
     except OSError as e:
         if os.path.exists(tmp):
             os.remove(tmp)
-        raise AppError(f"Không ghi được {path}: {e}") from e
+        raise AppError(tr("Could not write {path}: {error}", path=path, error=e)) from e
 
 
 def write_json(path, data):
@@ -79,7 +81,7 @@ def clean_urls(value):
         except ValueError:
             valid = False
         if not valid:
-            raise AppError(f"Địa chỉ không hợp lệ: {raw}")
+            raise AppError(tr("Not a valid address: {value}", value=raw))
         urls.append(url)
     return urls
 
@@ -95,21 +97,22 @@ def clean_proxy(value):
     except ValueError:
         host = port = None
     if not host or not port or parts.scheme not in ("http", "https", "socks4", "socks5"):
-        raise AppError("Proxy cần có dạng socks5://máy-chủ:cổng hoặc http://máy-chủ:cổng.")
+        raise AppError(tr("A proxy looks like socks5://server:port or http://server:port."))
     if parts.username or parts.password:
-        raise AppError("Không ghi tài khoản vào ô proxy. Brave sẽ hỏi tài khoản khi kết nối (proxy HTTP).")
+        raise AppError(tr("Leave the username and password out of the proxy field. "
+                          "Brave asks for them when it connects (HTTP proxies)."))
     if not re.fullmatch(r"[A-Za-z0-9.:-]+", host) or parts.path not in ("", "/") or parts.query:
-        raise AppError(f"Proxy không hợp lệ: {value}")
+        raise AppError(tr("Not a valid proxy: {value}", value=value))
     return f"{parts.scheme}://{'[' + host + ']' if ':' in host else host}:{port}"
 
 
 def clean(changes):
-    """Kiểm tra và chuẩn hóa mọi giá trị nhận từ giao diện."""
+    """Check and normalize every value received from the interface."""
     out = {}
     for key, value in changes.items():
         default = DEFAULTS.get(key)
         if key not in DEFAULTS or type(value) is not type(default):
-            raise AppError(f"Trường không hợp lệ: {key}")
+            raise AppError(tr("Not a valid field: {field}", field=key))
         if key == "urls":
             value = clean_urls(value)
         elif key == "proxy":
@@ -119,11 +122,11 @@ def clean(changes):
         elif isinstance(value, str):
             value = value.strip()[:2000 if key == "note" else 80]
         if key == "name" and not value:
-            raise AppError("Tên profile không được để trống.")
+            raise AppError(tr("The profile name cannot be empty."))
         if key == "color" and not re.fullmatch(r"#[0-9a-fA-F]{6}", value):
-            raise AppError("Màu không hợp lệ.")
+            raise AppError(tr("Not a valid color."))
         if key == "lang" and value and not re.fullmatch(r"[a-z]{2,3}(-[A-Z]{2})?", value):
-            raise AppError("Ngôn ngữ cần có dạng vi, en-US...")
+            raise AppError(tr("A language looks like vi, en-US..."))
         out[key] = value
     return out
 
@@ -149,15 +152,15 @@ class Store:
             except AppError as e:
                 self.broken.append(str(e))
 
-    # --- Đường dẫn ---
+    # --- Paths ---
     def get(self, pid):
         try:
             return self.profiles[pid]
         except (KeyError, TypeError):
-            raise AppError("Profile không còn tồn tại.") from None
+            raise AppError(tr("The profile no longer exists.")) from None
 
     def path(self, pid, *parts):
-        self.get(pid)  # chỉ ghép đường dẫn từ ID đã biết
+        self.get(pid)  # only build paths from known IDs
         return os.path.join(self.profiles_dir, pid, *parts)
 
     def browser_dir(self, pid):
@@ -168,11 +171,11 @@ class Store:
         write_json(os.path.join(self.profiles_dir, profile["id"], "profile.json"), data)
         self.profiles[profile["id"]] = profile
 
-    # --- Thay đổi ---
+    # --- Changes ---
     def create(self, names, fields=None):
         names = [n for n in (str(n).strip() for n in names) if n]
         if not names:
-            raise AppError("Tên profile không được để trống.")
+            raise AppError(tr("The profile name cannot be empty."))
         items = [clean({**(fields or {}), "name": n}) for n in names]
         with self.lock:
             ids = []
@@ -194,16 +197,16 @@ class Store:
             self._save({**self.get(pid), "last_opened": time.time()})
 
     def duplicate(self, pid):
-        """Chép thiết lập và ảnh. Không chép cookie hay tài khoản."""
+        """Copy the settings and picture. Cookies and accounts are not copied."""
         with self.lock:
             src = self.get(pid)
-            new, = self.create([src["name"][:70] + " (bản sao)"],
+            new, = self.create([src["name"][:70] + tr(" (copy)")],
                                {k: src[k] for k in DEFAULTS if k not in ("name", "pinned")})
             if os.path.exists(self.path(pid, "avatar")):
                 shutil.copyfile(self.path(pid, "avatar"), self.path(new, "avatar"))
             return new
 
-    # --- Ảnh đại diện ---
+    # --- Pictures ---
     def set_avatar(self, pid, data):
         path = self.path(pid, "avatar")
         if data is None:
@@ -211,7 +214,7 @@ class Store:
                 os.remove(path)
             return
         if len(data) > MAX_AVATAR or not image_type(data):
-            raise AppError("Ảnh phải là PNG, JPEG hoặc WebP và nhỏ hơn 2 MB.")
+            raise AppError(tr("The picture must be a PNG, JPEG or WebP smaller than 2 MB."))
         write_bytes(path, data)
 
     def avatar_version(self, pid):
@@ -220,12 +223,12 @@ class Store:
         except OSError:
             return 0
 
-    # --- Thùng rác ---
+    # --- Trash ---
     def _move(self, src, dst):
         try:
             os.rename(src, dst)
         except OSError as e:
-            raise AppError(f"Không di chuyển được dữ liệu, có thể Brave còn đang đóng: {e}") from e
+            raise AppError(tr("Could not move the data; Brave may still be closing: {error}", error=e)) from e
 
     def trash(self, pid):
         with self.lock:
@@ -237,7 +240,7 @@ class Store:
 
     def _trashed_path(self, pid):
         if pid not in [p["id"] for p in self.trashed()]:
-            raise AppError("Không tìm thấy profile trong thùng rác.")
+            raise AppError(tr("The profile is not in the Trash."))
         return os.path.join(self.trash_dir, pid)
 
     def restore(self, pid):
@@ -251,4 +254,4 @@ class Store:
             try:
                 shutil.rmtree(self._trashed_path(pid))
             except OSError as e:
-                raise AppError(f"Không xóa hết được: {e}") from e
+                raise AppError(tr("Could not delete everything: {error}", error=e)) from e

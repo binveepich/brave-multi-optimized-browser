@@ -1,4 +1,4 @@
-"""Máy chủ nội bộ cho giao diện. Chỉ nghe trên 127.0.0.1 và đòi mã bí mật mỗi lần chạy."""
+"""Local server for the interface. Only listens on 127.0.0.1 and needs a secret made on every start."""
 import base64
 import binascii
 import hmac
@@ -12,18 +12,20 @@ from urllib.parse import parse_qs, urlsplit
 
 from . import browser
 from .extensions import MAX_PACKAGE
+from .i18n import LANGUAGES, tr
 from .performance import Performance, free_ram_gb, low_memory
 from .store import AppError, image_type
 
 UI_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui")
 UI_FILES = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
-            "/style.css": ("style.css", "text/css"), "/icon.svg": ("icon.svg", "image/svg+xml")}
+            "/style.css": ("style.css", "text/css"), "/icon.svg": ("icon.svg", "image/svg+xml"),
+            **{f"/{code}.json": (f"{code}.json", "application/json") for code in LANGUAGES[1:]}}
 MAX_JSON = 4 * 1024 * 1024
-START_SECONDS = 15  # Brave tự tắt vì lỗi trong khoảng này được coi là không khởi động được
+START_SECONDS = 15  # a crash within this time counts as failing to start
 
 
 class Api:
-    """Mỗi phương thức do_* là một thao tác giao diện gọi được qua POST /api/<tên>."""
+    """Each do_* method is an action the interface can call with POST /api/<name>."""
 
     def __init__(self, store, brave, extensions):
         self.store, self.brave, self.extensions = store, brave, extensions
@@ -47,9 +49,9 @@ class Api:
             "crashed": sorted(self.crashed & set(self.store.profiles)),
         }
 
-    def _stopped(self, pid, action):
+    def _stopped(self, pid):
         if browser.find_pid(self.store.browser_dir(pid)):
-            raise AppError(f"Hãy đóng profile “{self.store.get(pid)['name']}” trước khi {action}.")
+            raise AppError(tr("Close the profile “{name}” before deleting it.", name=self.store.get(pid)["name"]))
 
     def do_create(self, names, fields):
         return self.store.create(names, fields)
@@ -61,7 +63,7 @@ class Api:
         try:
             raw = None if data is None else base64.b64decode(data, validate=True)
         except (binascii.Error, ValueError, TypeError):
-            raise AppError("Ảnh không hợp lệ.") from None
+            raise AppError(tr("Not a valid image.")) from None
         self.store.set_avatar(id, raw)
 
     def do_open(self, id):
@@ -76,7 +78,7 @@ class Api:
             threading.Thread(target=self._watch, args=(id, process), daemon=True).start()
 
     def _watch(self, id, process):
-        """Brave tự tắt vì lỗi ngay sau khi mở thường do card đồ họa."""
+        """A crash right after opening is usually caused by the graphics card."""
         try:
             code = process.wait(START_SECONDS)
         except subprocess.TimeoutExpired:
@@ -107,7 +109,7 @@ class Api:
 
     def do_trash(self, id):
         with self.store.lock:
-            self._stopped(id, "xóa")
+            self._stopped(id)
             self.store.trash(id)
 
     def do_restore(self, id):
@@ -123,7 +125,7 @@ class Api:
     def do_ext_remove(self, id):
         with self.store.lock:
             if self.running():
-                raise AppError("Hãy đóng mọi profile trước khi gỡ extension.")
+                raise AppError(tr("Close all profiles before removing an extension."))
             self.extensions.remove(id)
 
     def upload_extension(self, data):
@@ -154,7 +156,7 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(status, json.dumps(value, ensure_ascii=False).encode("utf-8"))
 
     def allowed(self, token):
-        # Kiểm tra Host để trang web không giả tên miền trỏ về 127.0.0.1.
+        # Check Host, so a website cannot use a domain that points to 127.0.0.1.
         return (self.headers.get("Host") == f"127.0.0.1:{self.server.server_port}"
                 and hmac.compare_digest(token.encode(), self.server.token.encode()))
 
@@ -166,7 +168,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, f.read(), mime)
         token = self.headers.get("X-Token") or parse_qs(url.query).get("k", [""])[0]
         if not self.allowed(token):
-            return self.json(403, {"error": "Phiên làm việc đã hết. Hãy mở lại phần mềm."})
+            return self.json(403, {"error": tr("This session has ended. Open the app again.")})
         api, parts = self.server.api, url.path.strip("/").split("/")
         try:
             if url.path == "/api/state":
@@ -181,32 +183,32 @@ class Handler(BaseHTTPRequestHandler):
                         return self.reply(200, data, image_type(data), "private, max-age=86400")
         except AppError as e:
             return self.json(400, {"error": str(e)})
-        self.json(404, {"error": "Không tìm thấy."})
+        self.json(404, {"error": tr("Not found.")})
 
     def do_POST(self):
         size = self.headers.get("Content-Length", "")
         upload = self.path == "/api/ext_upload"
-        # Chỉ nhận mã qua header: trang web khác không gửi được header này.
+        # Only accept the secret as a header: other websites cannot send this header.
         if not self.allowed(self.headers.get("X-Token", "")):
             self.close_connection = True
-            return self.json(403, {"error": "Phiên làm việc đã hết. Hãy mở lại phần mềm."})
+            return self.json(403, {"error": tr("This session has ended. Open the app again.")})
         if not size.isdigit() or int(size) > (MAX_PACKAGE if upload else MAX_JSON):
             self.close_connection = True
-            return self.json(413, {"error": "Dữ liệu gửi lên quá lớn."})
+            return self.json(413, {"error": tr("The upload is too large.")})
         body, api = self.rfile.read(int(size)), self.server.api
         try:
             if upload:
                 return self.json(200, {"result": api.upload_extension(body)})
             action = getattr(api, "do_" + self.path.removeprefix("/api/"), None)
             if not action:
-                return self.json(404, {"error": "Không tìm thấy."})
+                return self.json(404, {"error": tr("Not found.")})
             self.json(200, {"result": action(**json.loads(body or b"{}"))})
         except AppError as e:
             self.json(400, {"error": str(e)})
         except (TypeError, ValueError) as e:
-            self.json(400, {"error": f"Yêu cầu không hợp lệ: {e}"})
+            self.json(400, {"error": tr("Not a valid request: {error}", error=e)})
         except OSError as e:
-            self.json(500, {"error": f"Lỗi hệ thống: {e}"})
+            self.json(500, {"error": tr("System error: {error}", error=e)})
 
 
 def make_server(api, port=0):

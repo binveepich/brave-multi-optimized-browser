@@ -1,7 +1,7 @@
-"""Tải bản Brave ổn định mới nhất từ kho phát hành chính thức của Brave.
+"""Download the latest stable Brave from Brave's official releases.
 
-python -m brave_multi.fetch            cài lần đầu
-python -m brave_multi.fetch --update   thay bản đang có bằng bản mới nhất
+python -m brave_multi.fetch            first installation
+python -m brave_multi.fetch --update   replace the installed version with the latest one
 """
 import hashlib
 import json
@@ -23,7 +23,7 @@ def latest():
     asset = next((a for a in release["assets"] if a["name"] == name), None)
     digest = re.fullmatch(r"sha256:([0-9a-f]{64})", (asset or {}).get("digest") or "")
     if not digest:
-        raise RuntimeError(f"Bản phát hành {release['tag_name']} không có {name} kèm mã SHA-256.")
+        raise RuntimeError(f"Release {release['tag_name']} has no {name} with a SHA-256 checksum.")
     return release["tag_name"].lstrip("v"), asset["browser_download_url"], digest[1]
 
 
@@ -38,10 +38,10 @@ def download(url, path, expected):
             percent = done * 100 // total if total else 0
             if percent != shown:
                 shown = percent
-                print(f"\rĐang tải Brave: {percent}%", end="", flush=True)
+                print(f"\rDownloading Brave: {percent}%", end="", flush=True)
     print()
     if digest.hexdigest() != expected:
-        raise RuntimeError("File tải về không khớp SHA-256, đã dừng lại.")
+        raise RuntimeError("The downloaded file does not match its SHA-256 checksum. Stopped.")
 
 
 def install(base, url, expected):
@@ -52,16 +52,16 @@ def install(base, url, expected):
     try:
         archive = os.path.join(work, "brave.zip")
         download(url, archive, expected)
-        print("Đang giải nén...")
+        print("Unpacking...")
         with zipfile.ZipFile(archive) as z:
             z.extractall(new)
         if not os.path.isfile(os.path.join(new, "brave.exe")):
-            raise RuntimeError("Gói tải về không có brave.exe.")
+            raise RuntimeError("The downloaded package has no brave.exe.")
         if os.path.exists(app):
             try:
                 os.rename(app, old)
             except OSError:
-                raise RuntimeError("Brave đang chạy. Hãy đóng mọi cửa sổ rồi thử lại.") from None
+                raise RuntimeError("Brave is running. Close all its windows and try again.") from None
         try:
             os.rename(new, app)
         except OSError:
@@ -76,15 +76,15 @@ def main(update):
     from .browser import Brave
     brave = Brave(os.path.join(BASE, "app"))
     if brave.installed and not update:
-        print("Đã có Brave. Thêm --update để cập nhật.")
+        print("Brave is already installed. Add --update to update it.")
         return
     version, url, digest = latest()
     if brave.installed and brave.version.endswith("." + version):
-        print(f"Brave {version} đã là bản mới nhất.")
+        print(f"Brave {version} is already the latest version.")
         return
     print(f"Brave {version}")
     install(BASE, url, digest)
-    print("Xong.")
+    print("Done.")
 
 
 if __name__ == "__main__":
@@ -92,4 +92,4 @@ if __name__ == "__main__":
     try:
         main("--update" in sys.argv[1:])
     except (OSError, RuntimeError, KeyError, ValueError, zipfile.BadZipFile) as e:
-        sys.exit(f"Lỗi: {e}")
+        sys.exit(f"Error: {e}")

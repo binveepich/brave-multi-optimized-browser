@@ -1,7 +1,7 @@
-"""Kho extension dùng chung.
+"""Shared extensions.
 
-Mã của extension nằm một chỗ; dữ liệu của nó (đăng nhập, cài đặt) vẫn nằm riêng
-trong từng profile vì Brave lưu theo thư mục dữ liệu.
+The code of an extension is stored once; its data (logins, settings) stays separate
+in each profile, because Brave keeps it in the data folder.
 """
 import base64
 import hashlib
@@ -15,6 +15,7 @@ import urllib.request
 import uuid
 import zipfile
 
+from .i18n import tr
 from .store import AppError, read_json, write_json
 
 MAX_UNPACKED = 500 * 1024 * 1024
@@ -24,13 +25,13 @@ STORE_URL = ("https://clients2.google.com/service/update2/crx?response=redirect"
 
 
 def extension_id(key):
-    """ID của Chromium: 16 byte đầu của SHA-256, viết bằng chữ a-p."""
+    """Chromium's ID: the first 16 bytes of the SHA-256, written with the letters a-p."""
     digest = hashlib.sha256(key).hexdigest()[:32]
     return "".join(chr(ord("a") + int(c, 16)) for c in digest)
 
 
 def _fields(data):
-    """Đọc các trường dạng byte của một thông điệp protobuf."""
+    """Read the byte fields of a protobuf message."""
     pos = 0
 
     def varint():
@@ -47,32 +48,32 @@ def _fields(data):
     while pos < len(data):
         tag = varint()
         if tag & 7 != 2:
-            raise ValueError("kiểu trường không hỗ trợ")
+            raise ValueError("unsupported field type")
         size = varint()
         if pos + size > len(data):
-            raise ValueError("dữ liệu bị cắt cụt")
+            raise ValueError("truncated data")
         yield tag >> 3, data[pos:pos + size]
         pos += size
 
 
 def split_crx(data):
-    """Tách file .crx thành (khóa công khai, phần zip)."""
+    """Split a .crx file into (public key, zip part)."""
     try:
         version, size = struct.unpack_from("<II", data, 4)
         if version != 3:
-            raise ValueError(f"phiên bản CRX {version}")
+            raise ValueError(f"CRX version {version}")
         header = list(_fields(data[12:12 + size]))
         signed = next(v for n, v in header if n == 10000)
         crx_id = next(v for n, v in _fields(signed) if n == 1)
         keys = [v for n, proof in header if n in (2, 3) for m, v in _fields(proof) if m == 1]
         key = next(k for k in keys if hashlib.sha256(k).digest()[:16] == crx_id)
     except (ValueError, IndexError, StopIteration, struct.error) as e:
-        raise AppError(f"File .crx không hợp lệ: {e}") from e
+        raise AppError(tr("Not a valid .crx file: {error}", error=e)) from e
     return key, data[12 + size:]
 
 
 def _message(folder, manifest, text):
-    """Tên extension thường là __MSG_x__, tra trong _locales."""
+    """Extension names are often __MSG_x__, to be looked up in _locales."""
     m = re.fullmatch(r"__MSG_(\w+)__", str(text))
     if not m:
         return str(text)
@@ -108,25 +109,25 @@ class Extensions:
     def add_from_store(self, link, version, may_replace):
         m = re.search(r"(?<![a-z])[a-p]{32}(?![a-z])", link)
         if not m:
-            raise AppError("Hãy dán liên kết của extension trên Chrome Web Store.")
+            raise AppError(tr("Paste the link of an extension on the Chrome Web Store."))
         url = STORE_URL.format(version=version or "150.0.0.0", id=m[0])
         try:
             with urllib.request.urlopen(url, timeout=60) as r:
                 data = r.read(MAX_PACKAGE + 1)
         except OSError as e:
-            raise AppError(f"Không tải được extension: {e}") from e
+            raise AppError(tr("Could not download the extension: {error}", error=e)) from e
         if not data:
-            raise AppError("Cửa hàng không có bản cài cho extension này.")
+            raise AppError(tr("The store has no package for this extension."))
         return self.add(data, may_replace, expected=m[0], source="store")
 
     def add(self, data, may_replace, expected=None, source="file"):
         if len(data) > MAX_PACKAGE:
-            raise AppError("Gói extension quá lớn.")
+            raise AppError(tr("The extension package is too large."))
         key = None
         if data[:4] == b"Cr24":
             key, data = split_crx(data)
         elif expected:
-            raise AppError("Cửa hàng trả về dữ liệu không phải extension.")
+            raise AppError(tr("The store returned something that is not an extension."))
         work = os.path.join(self.dir, f".new-{uuid.uuid4().hex[:8]}")
         try:
             files = os.path.join(work, "files")
@@ -134,17 +135,17 @@ class Extensions:
             info = self._prepare(files, key)
             ext_id = info.pop("id")
             if expected and ext_id != expected:
-                raise AppError("Extension tải về không đúng ID đã yêu cầu.")
+                raise AppError(tr("The downloaded extension does not have the requested ID."))
             target = os.path.join(self.dir, ext_id)
             if os.path.exists(target):
                 if not may_replace:
-                    raise AppError("Extension này đã có. Hãy đóng mọi profile để cập nhật nó.")
+                    raise AppError(tr("This extension is already added. Close all profiles to update it."))
                 shutil.rmtree(target)
             write_json(os.path.join(work, "info.json"), {**info, "source": source})
             os.rename(work, target)
             return ext_id
         except OSError as e:
-            raise AppError(f"Không cài được extension: {e}") from e
+            raise AppError(tr("Could not install the extension: {error}", error=e)) from e
         finally:
             shutil.rmtree(work, ignore_errors=True)
 
@@ -155,27 +156,27 @@ class Extensions:
                 entries = [i for i in z.infolist() if not i.is_dir()]
                 manifests = [i.filename for i in entries if i.filename.split("/")[-1] == "manifest.json"]
                 if not manifests:
-                    raise AppError("Không thấy manifest.json, đây không phải extension.")
-                # File .zip thường bọc extension trong một thư mục.
+                    raise AppError(tr("There is no manifest.json, so this is not an extension."))
+                # A .zip file often wraps the extension in a folder.
                 prefix = min(manifests, key=lambda n: n.count("/"))[:-len("manifest.json")]
                 if sum(i.file_size for i in entries) > MAX_UNPACKED:
-                    raise AppError("Extension quá lớn sau khi giải nén.")
+                    raise AppError(tr("The extension is too large once unpacked."))
                 root = os.path.realpath(target)
                 for item in entries:
                     if not item.filename.startswith(prefix):
                         continue
                     path = os.path.realpath(os.path.join(root, item.filename[len(prefix):]))
                     if os.path.commonpath([root, path]) != root:
-                        raise AppError("Gói extension chứa đường dẫn nguy hiểm.")
+                        raise AppError(tr("The extension package contains an unsafe path."))
                     os.makedirs(os.path.dirname(path), exist_ok=True)
                     with z.open(item) as src, open(path, "wb") as dst:
                         shutil.copyfileobj(src, dst)
         except (zipfile.BadZipFile, ValueError, RuntimeError, NotImplementedError) as e:
-            raise AppError(f"Không giải nén được extension: {e}") from e
+            raise AppError(tr("Could not unpack the extension: {error}", error=e)) from e
 
     @staticmethod
     def _prepare(files, key):
-        # Chromium từ chối nạp thư mục có _metadata (chữ ký của cửa hàng).
+        # Chromium refuses to load a folder with _metadata (the store's signature).
         shutil.rmtree(os.path.join(files, "_metadata"), ignore_errors=True)
         path = os.path.join(files, "manifest.json")
         try:
@@ -186,8 +187,8 @@ class Extensions:
             if key is None and manifest.get("key"):
                 key = base64.b64decode(manifest["key"])
         except (ValueError, KeyError, TypeError) as e:
-            raise AppError(f"manifest.json không hợp lệ: {e}") from e
-        # Khóa cố định giữ nguyên ID, nên dữ liệu extension không mất khi cập nhật hay dời thư mục.
+            raise AppError(tr("Not a valid manifest.json: {error}", error=e)) from e
+        # A fixed key keeps the ID, so extension data survives updates and moving the folder.
         key = key or f"brave-multi:{name}".encode("utf-8")
         manifest["key"] = base64.b64encode(key).decode("ascii")
         write_json(path, manifest)
@@ -203,8 +204,8 @@ class Extensions:
 
     def remove(self, ext_id):
         if ext_id not in {e["id"] for e in self.list()}:
-            raise AppError("Extension không còn tồn tại.")
+            raise AppError(tr("The extension no longer exists."))
         try:
             shutil.rmtree(os.path.join(self.dir, ext_id))
         except OSError as e:
-            raise AppError(f"Không gỡ được extension: {e}") from e
+            raise AppError(tr("Could not remove the extension: {error}", error=e)) from e

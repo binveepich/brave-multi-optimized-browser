@@ -1,1 +1,1 @@
-"""Brave Multi: trình quản lý nhiều tài khoản trên Brave."""
+"""Brave Multi: a manager for many accounts on Brave."""

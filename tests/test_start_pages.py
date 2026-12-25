@@ -37,7 +37,7 @@ class StartPagesTest(unittest.TestCase):
             f.write(b"SNSS" + struct.pack("<i", version) + b"".join(commands))
 
     def open(self):
-        """Các địa chỉ được truyền cho Brave ở lần mở này."""
+        """The addresses passed to Brave this time."""
         args = Brave("app").command(self.profile, self.dir)
         Brave._personalize(self.profile, self.dir)
         return [a for a in args if a.startswith("http")]
@@ -53,8 +53,8 @@ class StartPagesTest(unittest.TestCase):
         self.assertEqual(self.open(), [])
 
     def test_opens_when_nothing_is_restored(self):
-        for name, commands in {"tab trống": [tab(1, NEW_TAB)], "đã đóng tab": [tab(1, URL), closed(16, 1)],
-                               "đã đóng cửa sổ": [tab(1, URL), tab(2, NEW_TAB, 2), closed(17, 1)]}.items():
+        for name, commands in {"blank tab": [tab(1, NEW_TAB)], "closed tab": [tab(1, URL), closed(16, 1)],
+                               "closed window": [tab(1, URL), tab(2, NEW_TAB, 2), closed(17, 1)]}.items():
             self.session(*commands)
             with self.subTest(name):
                 self.assertEqual(self.open(), [URL])
