@@ -20,12 +20,16 @@ user32.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, w
 user32.SwitchToThisWindow.argtypes = [wintypes.HWND, wintypes.BOOL]
 user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
 user32.IsWindowVisible.argtypes = user32.IsIconic.argtypes = [wintypes.HWND]
+user32.GetWindow.argtypes, user32.GetWindow.restype = [wintypes.HWND, wintypes.UINT], wintypes.HWND
+user32.GetWindowLongW.argtypes = [wintypes.HWND, ctypes.c_int]
 user32.GetClassNameW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
 user32.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND] + [ctypes.c_int] * 4 + [wintypes.UINT]
 ENUM_PROC = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
 user32.EnumWindows.argtypes = [ENUM_PROC, wintypes.LPARAM]
 SLEEP_BEFORE = "brave_multi_sleep_before"
-HWND_MESSAGE, WM_CLOSE, SW_RESTORE, SPI_GETWORKAREA = -3, 0x0010, 9, 0x0030
+HWND_MESSAGE, WM_COMMAND, SW_RESTORE, SPI_GETWORKAREA = -3, 0x0111, 9, 0x0030
+GW_OWNER, GWL_EXSTYLE, WS_EX_TOPMOST = 4, -20, 0x0008
+IDC_EXIT = 34031  # the "Exit" command in Brave's menu (chrome_command_ids.h in Chromium)
 OPENED_URLS = "brave_multi_urls"
 RESTORE_TABS = 1  # "Continue where you left off", Brave's default
 
@@ -56,6 +60,12 @@ def windows_of(pid):
     return found
 
 
+def main_windows(pid):
+    """Skip dialogs. Always-on-top windows such as picture-in-picture ignore Brave's commands, so they go last."""
+    return sorted((w for w in windows_of(pid) if not user32.GetWindow(w, GW_OWNER)),
+                  key=lambda w: user32.GetWindowLongW(w, GWL_EXSTYLE) & WS_EX_TOPMOST)
+
+
 def focus(user_data_dir):
     pid = find_pid(user_data_dir)
     windows = windows_of(pid) if pid else []
@@ -67,10 +77,13 @@ def focus(user_data_dir):
 
 
 def close(user_data_dir):
-    """Close as if X was clicked, so Brave can save cookies and the session."""
+    """Exit like "Exit" in Brave's menu, so Brave saves cookies and every window.
+
+    Closing windows one by one makes Brave remember only the last. Sent to one window only, so no question shows twice.
+    """
     pid = find_pid(user_data_dir)
-    for hwnd in windows_of(pid) if pid else []:
-        user32.PostMessageW(hwnd, WM_CLOSE, 0, 0)
+    for hwnd in main_windows(pid)[:1] if pid else []:
+        user32.PostMessageW(hwnd, WM_COMMAND, IDC_EXIT, 0)
 
 
 def _session_tabs(data):

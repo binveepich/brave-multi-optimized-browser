@@ -105,6 +105,48 @@ def check_start_pages():
             time.sleep(2)
 
 
+def check_windows():
+    """Close a profile with several windows and reopen it: all windows, tabs and cookies are kept."""
+    page = f"http://127.0.0.1:{serve().server_port}/?"
+    names = {"tab1", "tab2", "window2"}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as root:
+        store, brave = Store(root), Brave(os.path.join(BASE, "app"))
+        api = Api(store, brave, Extensions(root))
+        pid, = api.do_create(["Window test"], {})
+        api.do_update([pid], {"urls": [page + "tab1"]})
+        folder = store.browser_dir(pid)
+
+        def pages():
+            try:
+                return dict(reports.get(timeout=20) for _ in names)
+            except queue.Empty:
+                raise AssertionError("tabs were lost when closing a profile with several windows") from None
+
+        try:
+            api.do_open(pid)
+            before = dict([reports.get(timeout=20)])
+            for args in ([page + "tab2"], ["--new-window", page + "window2"]):
+                subprocess.run([brave.exe, f"--user-data-dir={folder}", *args], check=True, timeout=20)
+                before.update([reports.get(timeout=20)])
+            for _ in range(2):
+                api.do_close(pid)
+                until("Brave closes", lambda: not api.running(), 20)
+                time.sleep(1)
+                with open(os.path.join(folder, "Default", "Preferences"), encoding="utf-8") as f:
+                    assert json.load(f)["profile"]["exit_type"] == "Normal", "Brave không coi là tắt đột ngột"
+                api.do_open(pid)
+                after = pages()
+                assert set(after) == names, f"all tabs reopened: {set(after)}"
+                assert len(browser.main_windows(browser.find_pid(folder))) == 2, "both windows reopened"
+                # The first page to load must see the cookie written last time.
+                assert {p["now"] for p in before.values()} & {p["cookie"] for p in after.values()}, "cookie kept"
+                before = after
+            print("Passed: closing a profile with several windows and reopening it keeps all windows, tabs and cookies.")
+        finally:
+            browser.close(folder)
+            time.sleep(2)
+
+
 def main():
     web = serve()
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as root:
@@ -186,3 +228,4 @@ if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     main()
     check_start_pages()
+    check_windows()
