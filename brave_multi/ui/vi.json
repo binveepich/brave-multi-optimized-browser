@@ -155,7 +155,7 @@
   "Profile created": "Đã tạo profile",
   "{n} profiles created": "Đã tạo {n} profile",
 
-  "Close the open Brave Multi window and try again.": "Hãy đóng cửa sổ Brave Multi đang mở rồi thử lại.",
+  "Close the open BMOB window and try again.": "Hãy đóng cửa sổ BMOB đang mở rồi thử lại.",
   "Brave is not installed. Run start.cmd to download it.": "Chưa có Brave. Hãy chạy start.cmd để tải.",
   "Brave closed right after opening, even in compatibility mode. Run update.cmd to update Brave.": "Brave tự tắt ngay khi mở, dù đã bật chế độ tương thích. Hãy chạy update.cmd để cập nhật Brave.",
   "Brave closed right after opening. This is usually caused by the graphics card.\n\nTurn on compatibility mode and open it again?": "Brave tự tắt ngay khi mở. Lỗi này thường do card đồ họa.\n\nBật chế độ tương thích rồi mở lại?",

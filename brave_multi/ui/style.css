@@ -22,7 +22,9 @@ button { cursor: pointer; }
 
 /* Sidebar */
 .side { width: 224px; flex: none; padding: 20px 12px; background: var(--side); display: flex; flex-direction: column; min-height: 0; }
-.brand { white-space: nowrap; display: flex; align-items: center; gap: 10px; padding: 0 8px 20px; font-size: 17px; }
+.brand { display: flex; align-items: center; gap: 10px; padding: 0 8px 20px; font-size: 17px; }
+.brand span { display: grid; line-height: 1.25; }
+.brand small { font-size: 11px; color: var(--muted); }
 .side h2 { font-size: 13px; font-weight: 600; color: var(--muted); padding: 22px 10px 6px; }
 .side nav { display: grid; gap: 2px; }
 .groups { overflow-y: auto; min-height: 0; align-content: start; }
@@ -152,7 +154,7 @@ dialog::backdrop { background: rgb(0 0 0 / .5); animation: fade .2s; } @keyframe
 .dropping #view { outline: 2px dashed var(--accent); outline-offset: -10px; }
 
 ::view-transition-group(*) { animation-duration: .34s; animation-timing-function: var(--out); }
-@media (max-width: 900px) { .side { width: 176px; } .top { flex-wrap: wrap; } .top h1 { flex-basis: 100%; } .top input { flex: 1; width: 160px; } .bulk { left: 50%; } }
+@media (max-width: 900px) { .side { width: 176px; } .brand small { display: none; } .top { flex-wrap: wrap; } .top h1 { flex-basis: 100%; } .top input { flex: 1; width: 160px; } .bulk { left: 50%; } }
 [data-motion=reduced] *, [data-motion=reduced] ::before, [data-motion=reduced] ::after, [data-motion=reduced] ::backdrop { animation-duration: .12s !important; animation-delay: 0s !important;
   animation-iteration-count: 1 !important; transition-duration: .1s !important; }
 [data-motion=reduced]::view-transition-group(*) { animation-duration: .14s; }
