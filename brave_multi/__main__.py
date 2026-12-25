@@ -45,7 +45,7 @@ def close_window(ui_data):
     end = time.monotonic() + 10
     while browser.find_pid(ui_data):
         if time.monotonic() > end:
-            raise AppError(tr("Close the open Brave Multi window and try again."))
+            raise AppError(tr("Close the open BMOB window and try again."))
         time.sleep(.1)
 
 
@@ -78,7 +78,7 @@ def main(compat=False):
                               "Run update.cmd to update Brave."))
         if ctypes.windll.user32.MessageBoxW(
                 None, tr("Brave closed right after opening. This is usually caused by the graphics "
-                         "card.\n\nTurn on compatibility mode and open it again?"), "Brave Multi", 0x34) != 6:
+                         "card.\n\nTurn on compatibility mode and open it again?"), "Brave Multi-Optimized Browser", 0x34) != 6:
             return
         api.do_performance({"compat": True})
 
@@ -87,5 +87,5 @@ if __name__ == "__main__":
     try:
         main("--compat" in sys.argv[1:])
     except (AppError, OSError) as e:
-        ctypes.windll.user32.MessageBoxW(None, str(e), "Brave Multi", 0x10)
+        ctypes.windll.user32.MessageBoxW(None, str(e), "Brave Multi-Optimized Browser", 0x10)
         sys.exit(1)

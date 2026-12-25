@@ -162,14 +162,14 @@ BANNER = """<!doctype html><meta charset="utf-8"><style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
 body { width: 1280px; height: 640px; overflow: hidden; position: relative; color: #eceef1; font-family: "Segoe UI", sans-serif;
   background: radial-gradient(760px 560px at 92% 30%, #ff5b2e4d, transparent 70%), radial-gradient(620px 460px at 55% 110%, #2dc4a533, transparent 70%), #121417; }
-div { position: absolute; left: 62px; top: 84px; width: 500px; }
-h1 { font-size: 66px; letter-spacing: -1.5px; line-height: 1; margin: 26px 0 18px; }
+div { position: absolute; left: 62px; top: 56px; width: 500px; }
+h1 { font-size: 54px; letter-spacing: -1.2px; line-height: 1.08; margin: 24px 0 16px; }
 p { font-size: 27px; line-height: 1.35; color: #b6bcc6; margin-bottom: 30px; }
 li { list-style: none; font-size: 21px; line-height: 1.8; }
 li::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 13px; background: var(--c); }
 .shot { position: absolute; left: 600px; top: 78px; width: 1000px; border-radius: 14px; box-shadow: 0 30px 80px #000c, 0 0 0 1px #ffffff1c; }
 </style>
-<div><img src="ROOT/icon.svg" width="92"><h1>Brave Multi</h1><p>Many accounts on one PC,<br>each in its own separate Brave.</p>
+<div><img src="ROOT/icon.svg" width="92"><h1>Brave Multi-<br>Optimized Browser</h1><p>All-in-one: many accounts on one PC,<br>each in its own separate Brave.</p>
 <ul><li style="--c:#ff5b2e">Cookies and logins never mix</li><li style="--c:#ffb02e">Open, close and sort many at once</li>
 <li style="--c:#2dc4a5">Shared extensions, separate data</li></ul></div>
 <img class="shot" src="ROOT/banner-shot.png">"""
