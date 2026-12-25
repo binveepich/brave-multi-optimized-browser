@@ -1,4 +1,4 @@
-"""Khởi động: mở máy chủ nội bộ rồi hiện giao diện trong một cửa sổ Brave riêng."""
+"""Startup: run the local server, then show the interface in its own Brave window."""
 import ctypes
 import os
 import subprocess
@@ -9,7 +9,8 @@ import time
 from . import browser
 from .browser import Brave
 from .extensions import Extensions
-from .performance import COMPAT_FLAGS
+from .i18n import tr
+from .performance import COMPAT_FLAGS, Performance
 from .server import START_SECONDS, Api, make_server
 from .store import AppError, Store, write_json
 
@@ -17,7 +18,7 @@ BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def prepare_window(user_data_dir):
-    """Cửa sổ quản lý không cần dịch trang hay gửi số liệu. Không áp dụng cho các profile."""
+    """The manager window needs no page translation or metrics. Profiles are not affected."""
     prefs = os.path.join(user_data_dir, "Default", "Preferences")
     if not os.path.exists(prefs):
         os.makedirs(os.path.dirname(prefs), exist_ok=True)
@@ -27,9 +28,9 @@ def prepare_window(user_data_dir):
 
 
 def show_window(brave, ui_data, url, flags):
-    """Hiện cửa sổ quản lý và chờ nó đóng. Trả về False nếu Brave tự tắt vì lỗi ngay khi mở."""
+    """Show the manager window and wait for it to close. False if Brave crashed right away."""
     started = time.monotonic()
-    # Cửa sổ quản lý dùng thư mục dữ liệu riêng, tách khỏi mọi profile.
+    # The manager window has its own data folder, separate from every profile.
     code = subprocess.Popen([
         brave.exe, f"--user-data-dir={ui_data}", "--no-first-run", "--no-default-browser-check",
         "--disable-background-mode", "--disable-extensions",
@@ -44,7 +45,7 @@ def close_window(ui_data):
     end = time.monotonic() + 10
     while browser.find_pid(ui_data):
         if time.monotonic() > end:
-            raise AppError("Hãy đóng cửa sổ Brave Multi đang mở rồi thử lại.")
+            raise AppError(tr("Close the open Brave Multi window and try again."))
         time.sleep(.1)
 
 
@@ -52,13 +53,14 @@ def main(compat=False):
     ctypes.WinDLL("shcore").SetProcessDpiAwareness(2)
     root = os.path.join(BASE, "workspace")
     ui_data = os.path.join(root, "ui")
+    Performance(root)  # loads the language for the messages below
     if compat:
         close_window(ui_data)
     elif browser.focus(ui_data):
         return
     brave = Brave(os.path.join(BASE, "app"))
     if not brave.installed:
-        raise AppError("Chưa có Brave. Hãy chạy start.cmd để tải.")
+        raise AppError(tr("Brave is not installed. Run start.cmd to download it."))
 
     api = Api(Store(root), brave, Extensions(root))
     if compat:
@@ -72,11 +74,11 @@ def main(compat=False):
         if show_window(brave, ui_data, url, COMPAT_FLAGS if compat else ()):
             return
         if compat:
-            raise AppError("Brave tự tắt ngay khi mở, dù đã bật chế độ tương thích. "
-                           "Hãy chạy update.cmd để cập nhật Brave.")
+            raise AppError(tr("Brave closed right after opening, even in compatibility mode. "
+                              "Run update.cmd to update Brave."))
         if ctypes.windll.user32.MessageBoxW(
-                None, "Brave tự tắt ngay khi mở. Lỗi này thường do card đồ họa.\n\n"
-                "Bật chế độ tương thích rồi mở lại?", "Brave Multi", 0x34) != 6:
+                None, tr("Brave closed right after opening. This is usually caused by the graphics "
+                         "card.\n\nTurn on compatibility mode and open it again?"), "Brave Multi", 0x34) != 6:
             return
         api.do_performance({"compat": True})
 

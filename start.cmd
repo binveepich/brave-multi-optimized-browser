@@ -2,7 +2,7 @@
 cd /d "%~dp0"
 python -c "import sys; sys.exit(sys.version_info < (3, 10))" 2>nul
 if errorlevel 1 (
-  echo Can Python 3.10 tro len: https://www.python.org/downloads/
+  echo Python 3.10 or later is required: https://www.python.org/downloads/
   pause
   exit /b 1
 )

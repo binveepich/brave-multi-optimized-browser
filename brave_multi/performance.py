@@ -1,37 +1,40 @@
-"""Chọn mức tối ưu theo cấu hình máy.
+"""App settings, and the performance mode that fits this PC.
 
-Để "auto" thì mức được tính lại mỗi lần chạy, nên chép thư mục sang máy khác vẫn hợp với máy đó.
+"auto" is worked out again on every start, so a folder copied to another PC adapts to that PC.
 """
 import ctypes
 import os
 from ctypes import wintypes
 from dataclasses import asdict, dataclass
 
+from . import i18n
+from .i18n import tr
 from .store import AppError, read_json, write_json
 
-DEFAULTS = {"mode": "auto", "animation": "auto", "sleep": "auto", "compat": False}
+DEFAULTS = {"mode": "auto", "animation": "auto", "sleep": "auto", "language": "en", "compat": False}
 CHOICES = {
     "mode": ("auto", "light", "balanced", "full"),
     "animation": ("auto", "full", "reduced", "off"),
     "sleep": ("auto", "on", "brave"),
+    "language": i18n.LANGUAGES,
 }
 ANIMATION_FLAGS = {
     "full": (),
     "reduced": ("--animation-duration-scale=0.5",),
-    # Cờ cuối báo cho trang web biết để trang cũng bớt hiệu ứng.
+    # The last flag tells websites, so that they reduce their animations too.
     "off": ("--animation-duration-scale=0", "--wm-window-animations-disabled",
             "--disable-smooth-scrolling", "--force-prefers-reduced-motion"),
 }
 COMPAT_FLAGS = ("--disable-gpu",)
-GB_PER_PROFILE = 0.3  # đo với một trang trống; trang thật tốn hơn
-GB_RESERVE = 1.0  # chừa lại cho Windows
+GB_PER_PROFILE = 0.3  # measured with a blank page; real pages need more
+GB_RESERVE = 1.0  # left for Windows
 
 
 @dataclass
 class Machine:
     ram_gb: float
     threads: int
-    hdd: bool = False  # dữ liệu nằm trên ổ cơ
+    hdd: bool = False  # the data is on a hard disk
 
 
 @dataclass
@@ -39,9 +42,9 @@ class Plan:
     mode: str
     animation: str
     flags: tuple
-    sleep: int | None  # None: không động vào cài đặt của Brave; 1: vừa; 2: tối đa
-    gap_ms: int  # nghỉ giữa hai lần mở khi mở nhiều profile; 0: mở ngay
-    confirm_at: int  # hỏi lại khi mở từ chừng này profile một lúc
+    sleep: int | None  # None: leave Brave's setting alone; 1: medium; 2: maximum
+    gap_ms: int  # pause between two profiles when opening several; 0: none
+    confirm_at: int  # ask first when opening this many profiles at once
 
 
 class _Memory(ctypes.Structure):
@@ -61,7 +64,7 @@ def free_ram_gb():
 
 
 def is_hdd(drive):
-    """True nếu là ổ cơ; False nếu là SSD hoặc không hỏi được. `drive` có dạng "D:"."""
+    """True for a hard disk; False for an SSD or if unknown. `drive` looks like "D:"."""
     k = ctypes.WinDLL("kernel32")
     k.CreateFileW.restype = wintypes.HANDLE
     k.CreateFileW.argtypes = (wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p,
@@ -87,7 +90,7 @@ def this_machine(folder):
 
 
 def clean(settings):
-    """Bỏ giá trị lạ, ví dụ khi file cài đặt bị sửa tay."""
+    """Drop unknown values, for example after the settings file was edited by hand."""
     result = {k: settings.get(k) if settings.get(k) in names else DEFAULTS[k]
               for k, names in CHOICES.items()}
     result["compat"] = settings.get("compat") is True
@@ -95,7 +98,7 @@ def clean(settings):
 
 
 def suggested_mode(m):
-    # Máy 8 GB hay 16 GB thường chỉ báo 7,x và 15,x vì phần cứng giữ lại một ít.
+    # PCs with 8 or 16 GB usually report 7.x or 15.x, as the hardware reserves some.
     if m.ram_gb < 8.5 or m.threads <= 4:
         return "light"
     if m.ram_gb < 16.5 or m.threads <= 8:
@@ -115,7 +118,7 @@ def make_plan(settings, m):
     if settings["sleep"] != "auto":
         sleep = (sleep or 1) if settings["sleep"] == "on" else None
     if m.hdd:
-        gap = max(gap, 1500)  # ổ cơ rất chậm khi nhiều Brave cùng đọc
+        gap = max(gap, 1500)  # a hard disk is very slow when several Braves read at once
     flags += ANIMATION_FLAGS[animation]
     if settings["compat"]:
         flags += COMPAT_FLAGS
@@ -127,7 +130,7 @@ def low_memory(count, free_gb):
 
 
 class Performance:
-    """Cài đặt trong workspace/settings.json và kế hoạch suy ra từ đó."""
+    """The settings in workspace/settings.json and the plan that follows from them."""
 
     def __init__(self, root):
         self.path = os.path.join(root, "settings.json")
@@ -135,16 +138,17 @@ class Performance:
         try:
             saved = read_json(self.path)
         except AppError:
-            saved = {}  # chưa có hoặc hỏng: dùng mặc định
+            saved = {}  # missing or broken: use the defaults
         self._use(clean(saved))
 
     def _use(self, settings):
         self.settings, self.plan = settings, make_plan(settings, self.machine)
+        i18n.use(settings["language"])
 
     def save(self, changes):
         settings = {**self.settings, **changes}
         if settings != clean(settings):
-            raise AppError("Cài đặt hiệu năng không hợp lệ.")
+            raise AppError(tr("These settings are not valid."))
         write_json(self.path, settings)
         self._use(settings)
 

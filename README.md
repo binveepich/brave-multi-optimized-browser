@@ -1,93 +1,119 @@
-# Brave Multi
+**English** | [Tiếng Việt](README.vi.md)
 
-Quản lý nhiều tài khoản trên Windows, mỗi tài khoản một trình duyệt Brave tách biệt.
+![Brave Multi: many accounts on one PC, each in its own separate Brave](docs/images/banner.png)
 
-![Màn hình chính của Brave Multi](docs/screenshot.jpg)
+Brave Multi manages many accounts on Windows. Each account gets its own Brave browser, so cookies and
+logins never mix, and you control all of them from one window.
 
-## Bắt đầu
+![Searching for two client profiles, selecting both and opening them together](docs/images/demo.gif)
 
-Cần Windows 10/11 64-bit và [Python](https://www.python.org/downloads/) 3.10 trở lên. Không cần cài thư viện nào khác.
+## Features
 
-1. Tải mã nguồn về: bấm **Code → Download ZIP** rồi giải nén, hoặc dùng `git clone`.
-2. Chạy `start.cmd`. Lần đầu, phần mềm tải Brave từ kho phát hành chính thức của Brave (khoảng 260 MB) và kiểm tra SHA-256.
+- **Picture cards** for every profile: your own picture, icon, color, label, group and note. The Brave window takes
+  the color of its profile.
+- **Many at once:** create, open, close, group, label or delete several profiles together, and arrange their open
+  windows in a grid.
+- **Shared extensions:** add one from the Chrome Web Store or a `.crx`/`.zip` file and every profile gets it. You can
+  turn it off for single profiles.
+- **Separate environments:** each profile can have its own proxy, language and start pages.
+- **Trash:** deleted profiles can be restored, logins included.
+- **Fits your PC:** picks a performance mode from your RAM, CPU and disk. You can change it by hand.
+- **English and Vietnamese:** choose the language at the bottom left of the window.
 
-Chạy `update.cmd` để cập nhật Brave. Hãy làm việc này thường xuyên: Brave không tự cập nhật khi chạy theo cách này.
+## Getting started
 
-## Tính năng
+You need 64-bit Windows 10 or 11 and [Python](https://www.python.org/downloads/) 3.10 or later. No other packages are
+required.
 
-- **Thẻ có ảnh** cho từng profile: ảnh riêng, biểu tượng, màu, nhãn, nhóm, ghi chú. Cửa sổ Brave mang màu của profile.
-- **Làm hàng loạt:** tạo, mở, đóng, đổi nhóm, đổi nhãn, xóa nhiều profile một lần; xếp các cửa sổ đang mở thành lưới.
-- **Extension chung:** thêm từ Chrome Web Store hoặc file `.crx`/`.zip` một lần, mọi profile đều có. Tắt riêng được cho từng profile.
-- **Môi trường riêng:** proxy, ngôn ngữ và trang mở sẵn của từng profile.
-- **Thùng rác:** profile đã xóa khôi phục được, kèm đăng nhập.
-- **Tự tối ưu theo máy:** chọn mức phù hợp với RAM, bộ xử lý và ổ cứng; chỉnh tay được hiệu ứng và chế độ tab ngủ.
+1. Get the source: click **Code → Download ZIP** and unpack it, or use `git clone`.
+2. Run `start.cmd`. The first time, it downloads Brave from Brave's official releases (about 260 MB) and checks its
+   SHA-256.
 
-## Hiệu năng
+Run `update.cmd` to update Brave. Do this often: Brave does not update itself when used this way.
 
-Mục **Hiệu năng** mặc định là **Tự động theo máy**. Thay đổi có hiệu lực với profile ở lần mở sau.
+## Screenshots
 
-| Mức | Tự chọn khi | Hiệu ứng | Tab lâu không dùng | Mở nhiều profile |
-|---|---|---|---|---|
-| Nhẹ | RAM từ 8 GB hoặc bộ xử lý từ 4 luồng trở xuống | Tắt | Ngủ, mức tối đa | Lần lượt, nghỉ 2,5 giây |
-| Cân bằng | RAM từ 16 GB hoặc bộ xử lý từ 8 luồng trở xuống | Nhanh gọn | Ngủ, mức vừa | Lần lượt, nghỉ 1 giây |
-| Đầy đủ | Máy mạnh hơn | Đầy đủ | Để Brave tự quyết | Ngay |
+![Main window with profile cards, groups and which profiles are running](docs/images/main.png)
 
-Khi dữ liệu nằm trên ổ HDD, phần mềm nghỉ ít nhất 1,5 giây giữa hai lần mở. Khi RAM trống sắp hết, phần mềm hỏi trước khi mở thêm.
+| Edit a profile | Shared extensions |
+| :---: | :---: |
+| ![Edit panel with picture, icon, color, name and group](docs/images/edit.png) | ![Extensions page with a field for a Chrome Web Store link](docs/images/extensions.png) |
+| **Performance** | **Light theme** |
+| ![Performance page with modes, animations and tab sleep](docs/images/performance.png) | ![Main window in the light theme](docs/images/main-light.png) |
 
-Brave bị đen màn hình hoặc tự tắt thì bật **Chế độ tương thích** trong mục này. Nếu chính cửa sổ quản lý bị đen,
-hãy chạy `safe-mode.cmd`.
+The screenshots show sample data. The theme follows Windows.
 
-## Các profile tách biệt thế nào
+## How profiles are separated
 
-Mỗi profile là một Brave riêng với thư mục dữ liệu riêng: cookie, mật khẩu, lịch sử, bộ nhớ đệm, dữ liệu extension
-và tiến trình đều không dùng chung.
+![Each profile is its own Brave with its own data folder; only extension code is shared](docs/images/how-it-works.svg)
+
+Each profile is a separate Brave with its own data folder. Cookies, passwords, history, cache, extension data and
+processes are never shared.
 
 ```text
 workspace/
 ├── profiles/<id>/
-│   ├── profile.json    tên, nhóm, nhãn, proxy...
+│   ├── profile.json    name, group, label, proxy...
 │   ├── avatar
-│   └── browser/        toàn bộ dữ liệu Brave của profile này
-├── extensions/         mã extension dùng chung
-├── settings.json       cài đặt hiệu năng
+│   └── browser/        all Brave data of this profile
+├── extensions/         shared extension code
+├── settings.json       performance and language
 └── trash/
 ```
 
-Khi đặt proxy, phần mềm cũng chặn WebRTC đi vòng qua proxy.
+When a proxy is set, WebRTC is also kept from bypassing it.
 
-**Giới hạn cần biết**
+**Limits to know about**
 
-- Brave tự làm nhiễu một số dấu vân tay (như canvas) khác nhau ở mỗi profile. Phần mềm không giả mạo thêm thông tin
-  thiết bị, nên các trang web vẫn có thể nhận ra các profile chạy trên cùng một máy.
-- Khi tắt hiệu ứng, trang web biết trình duyệt đang chọn giảm chuyển động.
-- Không đặt proxy thì mọi profile dùng chung địa chỉ IP.
-- Brave mã hóa đăng nhập theo tài khoản Windows. Chép `workspace/` sang máy khác thì phải đăng nhập lại.
-- Tuân thủ điều khoản của dịch vụ bạn dùng; nhiều nơi giới hạn số tài khoản mỗi người.
+- Brave slightly changes some fingerprints (such as canvas) in each profile. Brave Multi does not fake any other
+  device details, so websites may still recognize that profiles run on the same PC.
+- When animations are off, websites are told that the browser prefers reduced motion.
+- Without a proxy, all profiles share the same IP address.
+- Brave encrypts logins with your Windows account. After copying `workspace/` to another PC, you have to log in again.
+- Follow the terms of the services you use; many limit the number of accounts per person.
 
-## Phát triển
+## Performance
+
+The **Performance** page is set to **Automatic for this PC** by default. Changes apply the next time a profile is opened.
+
+| Mode | Chosen when | Animations | Unused tabs | Opening several profiles |
+|---|---|---|---|---|
+| Light | 8 GB of RAM or less, or 4 CPU threads or fewer | Off | Sleep, maximum | One by one, 2.5 seconds apart |
+| Balanced | 16 GB of RAM or less, or 8 CPU threads or fewer | Fast | Sleep, medium | One by one, 1 second apart |
+| Full | The PC is faster than that | Full | Up to Brave | Right away |
+
+If the data is on a hard disk (HDD), profiles open at least 1.5 seconds apart. When RAM is running out, Brave Multi asks
+before opening more.
+
+If Brave shows a black screen or closes by itself, turn on **Compatibility mode** on this page. If the manager window
+itself is black, run `safe-mode.cmd`.
+
+## Development
 
 ```text
 brave_multi/
-├── store.py         kho profile
-├── browser.py       chạy và điều khiển cửa sổ Brave
-├── performance.py   chọn mức tối ưu theo cấu hình máy
-├── extensions.py    kho extension chung
-├── server.py        API nội bộ, chỉ nghe trên 127.0.0.1
-├── fetch.py         tải và cập nhật Brave
-└── ui/              giao diện HTML, CSS, JavaScript
+├── store.py         profile storage
+├── browser.py       starts and controls Brave windows
+├── performance.py   settings and the mode that fits the PC
+├── extensions.py    shared extensions
+├── server.py        local API, only listens on 127.0.0.1
+├── fetch.py         downloads and updates Brave
+├── i18n.py          interface language
+└── ui/              HTML, CSS, JavaScript and translations
 tests/
 ```
 
 ```powershell
-python -m unittest              # test nhanh, không cần Brave
-python tests/check_brave.py     # thử với Brave thật, mở vài cửa sổ rồi tự đóng
+python -m unittest              # quick tests, no Brave needed
+python tests/check_brave.py     # checks with a real Brave; opens a few windows and closes them
+python docs/make_images.py      # redraws the pictures above from sample data
 ```
 
-Xem [CONTRIBUTING.md](CONTRIBUTING.md) trước khi gửi thay đổi.
+To add a language, see [i18n.py](brave_multi/i18n.py). Read [CONTRIBUTING.md](CONTRIBUTING.md) before sending changes.
 
-## Giấy phép
+## License
 
-[MIT](LICENSE). Dự án bắt đầu từ một bản fork của [portapps/brave-portable](https://github.com/portapps/brave-portable);
-phiên bản hiện tại được viết lại và không còn dùng mã của dự án đó.
+[MIT](LICENSE). The project began as a fork of [portapps/brave-portable](https://github.com/portapps/brave-portable);
+the current version is a rewrite and no longer uses code from that project.
 
-Dự án độc lập, không liên kết với Brave Software. Brave là nhãn hiệu của Brave Software, Inc.
+This is an independent project, not affiliated with Brave Software. Brave is a trademark of Brave Software, Inc.

@@ -1,12 +1,12 @@
 ---
-name: Báo lỗi hoặc đề xuất
-about: Đừng dán cookie, mật khẩu, proxy hay dữ liệu profile vào đây
+name: Bug report or suggestion
+about: Do not paste cookies, passwords, proxies or profile data here
 ---
 
-## Mô tả
+## Description
 
-## Kết quả mong muốn
+## Expected result
 
-## Cách kiểm tra
+## How to check
 
 - [ ]

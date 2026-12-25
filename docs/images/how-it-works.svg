@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 420" font-family="Segoe UI, Helvetica, Arial, sans-serif" role="img" aria-label="Brave Multi opens each profile as its own Brave with its own data folder; extension code is shared">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10z" fill="#ff5b2e"/></marker>
+  </defs>
+  <rect width="960" height="420" rx="16" fill="#121417"/>
+  <rect x="34" y="100" width="210" height="110" rx="14" fill="#ff5b2e"/>
+  <text x="139" y="150" fill="#1a0d08" font-size="22" font-weight="700" text-anchor="middle">Brave Multi</text>
+  <text x="139" y="178" fill="#1a0d08" font-size="15" text-anchor="middle">manager window</text>
+  <rect x="34" y="290" width="210" height="92" rx="14" fill="#1b1e23" stroke="#2f343c" stroke-width="1.5"/>
+  <text x="139" y="331" fill="#eceef1" font-size="17" font-weight="600" text-anchor="middle">Shared extensions</text>
+  <text x="139" y="356" fill="#a3aab5" font-size="14" text-anchor="middle">stored once, for all</text>
+  <g fill="none" stroke="#ff5b2e" stroke-width="2.5" marker-end="url(#a)">
+    <path d="M244 135C300 135 290 82 344 82"/><path d="M244 155C300 155 290 210 344 210"/><path d="M244 175C310 175 285 338 344 338"/>
+  </g>
+  <g fill="none" stroke="#a3aab5" stroke-width="1.8" stroke-dasharray="4 5">
+    <path d="M244 336C325 336 300 104 350 104"/><path d="M244 336C310 336 305 232 350 232"/><path d="M244 346C300 346 305 360 350 360"/>
+  </g>
+  <g fill="#1b1e23"><rect x="350" y="38" width="220" height="88" rx="14"/><rect x="350" y="166" width="220" height="88" rx="14"/><rect x="350" y="294" width="220" height="88" rx="14"/></g>
+  <circle cx="388" cy="82" r="20" fill="#ff8fb8"/><circle cx="388" cy="210" r="20" fill="#5cc8ff"/><circle cx="388" cy="338" r="20" fill="#7bd88f"/>
+  <g fill="#eceef1" font-size="18" font-weight="600"><text x="422" y="78">Personal</text><text x="422" y="206">Main shop</text><text x="422" y="334">Client Sam</text></g>
+  <g fill="#a3aab5" font-size="14"><text x="422" y="100">its own Brave</text><text x="422" y="228">its own Brave</text><text x="422" y="356">its own Brave</text></g>
+  <path d="M570 82H630M570 210H630M570 338H630" stroke="#ff5b2e" stroke-width="2.5"/>
+  <g fill="#1b1e23" stroke="#2f343c" stroke-width="1.5"><rect x="630" y="38" width="296" height="88" rx="14"/><rect x="630" y="166" width="296" height="88" rx="14"/><rect x="630" y="294" width="296" height="88" rx="14"/></g>
+  <g fill="#eceef1" font-size="17" font-weight="600" text-anchor="middle"><text x="778" y="76">Own data folder</text><text x="778" y="204">Own data folder</text><text x="778" y="332">Own data folder</text></g>
+  <g fill="#a3aab5" font-size="14" text-anchor="middle"><text x="778" y="101">cookies, passwords, history, cache</text><text x="778" y="229">cookies, passwords, history, cache</text><text x="778" y="357">cookies, passwords, history, cache</text></g>
+</svg>

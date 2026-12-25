@@ -44,10 +44,10 @@ class ExtensionsTest(unittest.TestCase):
     def test_crx_keeps_store_id_and_drops_metadata(self):
         ext_id = self.ext.add(crx(b"key", package(**{"_metadata/x": "1", "i.png": "p"}, manifest={
             "name": "__MSG_appName__", "version": "2", "default_locale": "en", "icons": {"16": "i.png"}},
-            **{"_locales/en/messages.json": '{"appname": {"message": "Tên thật"}}'})), True)
+            **{"_locales/en/messages.json": '{"appname": {"message": "Real name"}}'})), True)
         self.assertEqual(ext_id, extension_id(b"key"))
         item, = self.ext.list()
-        self.assertEqual((item["name"], item["icon"]), ("Tên thật", "i.png"))
+        self.assertEqual((item["name"], item["icon"]), ("Real name", "i.png"))
         self.assertFalse(os.path.exists(os.path.join(self.ext.dirs()[0], "_metadata")))
 
     def test_zip_in_folder_gets_stable_id_on_update(self):

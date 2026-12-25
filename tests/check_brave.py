@@ -1,4 +1,4 @@
-"""Thử với Brave thật: mở vài cửa sổ trong khoảng 45 giây trên dữ liệu tạm rồi tự đóng.
+"""Check with a real Brave: opens a few windows on temporary data for about 45 seconds, then closes them.
 
 python tests/check_brave.py
 """
@@ -51,7 +51,7 @@ def until(what, condition, seconds=15):
     end = time.monotonic() + seconds
     while not condition():
         if time.monotonic() > end:
-            raise AssertionError("Hết giờ chờ: " + what)
+            raise AssertionError("Timed out: " + what)
         time.sleep(.1)
 
 
@@ -62,17 +62,17 @@ def serve():
 
 
 def check_start_pages():
-    """Mở lại nhiều lần: trang mở sẵn không nhân lên, tab người dùng tự mở vẫn còn."""
+    """Reopen several times: start pages do not multiply and the user's own tabs stay."""
     page = f"http://127.0.0.1:{serve().server_port}/?"
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as root:
         store, brave = Store(root), Brave(os.path.join(BASE, "app"))
         api = Api(store, brave, Extensions(root))
-        pid, = api.do_create(["Thử tab"], {})
+        pid, = api.do_create(["Check tabs"], {})
         api.do_update([pid], {"urls": [page + "start"]})
         folder = store.browser_dir(pid)
 
         def tabs(count):
-            """Tên các trang vừa tải: chờ đủ số trang, rồi chờ thêm xem có trang thừa không."""
+            """Names of the pages just loaded: wait for all of them, then a little longer for extra ones."""
             names = [reports.get(timeout=20)[0] for _ in range(count)]
             time.sleep(4)
             while not reports.empty():
@@ -81,25 +81,25 @@ def check_start_pages():
 
         def close():
             api.do_close(pid)
-            until("Brave đóng", lambda: not api.running(), 20)
+            until("Brave closes", lambda: not api.running(), 20)
             time.sleep(1)
 
         try:
             api.do_open(pid)
-            assert tabs(1) == ["start"], "profile mới mở trang mở sẵn"
+            assert tabs(1) == ["start"], "a new profile opens its start page"
             subprocess.run([brave.exe, f"--user-data-dir={folder}", page + "own"], check=True, timeout=20)
-            assert tabs(1) == ["own"], "người dùng tự mở thêm một tab"
+            assert tabs(1) == ["own"], "the user opens another tab"
             for _ in range(2):
                 close()
                 api.do_open(pid)
                 found = tabs(2)
-                assert found == ["own", "start"], f"mở lại giữ đúng một bản mỗi tab: {found}"
+                assert found == ["own", "start"], f"each tab comes back exactly once: {found}"
             close()
             api.do_update([pid], {"urls": [page + "start", page + "new"]})
             api.do_open(pid)
             found = tabs(3)
-            assert found == ["new", "own", "start"], f"trang mới thêm vào profile được mở: {found}"
-            print("Đạt: trang mở sẵn không nhân lên khi mở lại, tab của người dùng còn nguyên.")
+            assert found == ["new", "own", "start"], f"a page added to the profile is opened: {found}"
+            print("Passed: start pages do not multiply when reopening, and the user's tabs stay.")
         finally:
             browser.close(folder)
             time.sleep(2)
@@ -114,7 +114,7 @@ def main():
             {"matches": ["http://127.0.0.1/*"], "js": ["c.js"]}]},
             **{"c.js": "document.documentElement.dataset.ext=chrome.runtime.id"}), True)
         api.do_performance({"mode": "full"})
-        a, b = api.do_create(["Thử A", "Thử B"], {})
+        a, b = api.do_create(["Check A", "Check B"], {})
         api.do_update([a], {"lang": "fr"})
         api.do_update([b], {"ext_off": [ext]})
         for pid in (a, b):
@@ -122,7 +122,7 @@ def main():
         dirs = [store.browser_dir(p) for p in (a, b)]
 
         def visit(*ids):
-            # Mở lại thì Brave khôi phục cả tab cũ, nên lần trước có thể còn báo cáo thừa.
+            # Brave restores the old tabs too, so extra reports may be left from the last time.
             while not reports.empty():
                 reports.get()
             for pid in ids:
@@ -132,7 +132,7 @@ def main():
         def close(*ids):
             for pid in ids:
                 api.do_close(pid)
-            until("Brave đóng", lambda: not api.running(), 20)
+            until("Brave closes", lambda: not api.running(), 20)
 
         def saver():
             with open(os.path.join(dirs[0], "Local State"), encoding="utf-8") as f:
@@ -143,39 +143,39 @@ def main():
         try:
             first = visit(a, b)
             print(json.dumps(first, indent=1))
-            assert set(api.running()) == {a, b}, "nhận biết profile đang chạy"
-            assert browser.find_pid(dirs[0]) != browser.find_pid(dirs[1]), "mỗi profile một tiến trình"
-            assert first[a]["cookie"] == first[b]["cookie"] == "", "profile mới không có cookie"
-            assert first[a]["now"] != first[b]["now"], "cookie tách riêng"
-            assert first[a]["canvas"] != first[b]["canvas"], "canvas khác nhau"
-            assert first[a]["lang"].startswith("fr") and not first[b]["lang"].startswith("fr"), "ngôn ngữ riêng"
-            assert (first[a]["ext"], first[b]["ext"]) == (ext, None), "extension chung, tắt được từng profile"
-            assert api.do_tile() == 2, "xếp cửa sổ"
+            assert set(api.running()) == {a, b}, "running profiles are detected"
+            assert browser.find_pid(dirs[0]) != browser.find_pid(dirs[1]), "one process per profile"
+            assert first[a]["cookie"] == first[b]["cookie"] == "", "a new profile has no cookies"
+            assert first[a]["now"] != first[b]["now"], "cookies are separate"
+            assert first[a]["canvas"] != first[b]["canvas"], "canvas differs"
+            assert first[a]["lang"].startswith("fr") and not first[b]["lang"].startswith("fr"), "own language"
+            assert (first[a]["ext"], first[b]["ext"]) == (ext, None), "shared extension, can be turned off per profile"
+            assert api.do_tile() == 2, "windows are arranged"
             close(a, b)
-            until("dọn khóa", lambda: not browser.find_pid(dirs[0]))
+            until("lock is released", lambda: not browser.find_pid(dirs[0]))
             second = visit(a)[a]
-            assert first[a]["now"] in second["cookie"], "cookie còn sau khi đóng và mở lại"
+            assert first[a]["now"] in second["cookie"], "cookies survive closing and reopening"
             close(a)
             time.sleep(1)
             with open(os.path.join(dirs[0], "Default", "Preferences"), encoding="utf-8") as f:
                 prefs = json.load(f)
-            assert prefs["profile"]["name"] == "Thử A" and prefs["brave_multi_color"], "tên và màu trong Brave"
+            assert prefs["profile"]["name"] == "Check A" and prefs["brave_multi_color"], "name and color in Brave"
             own = saver()
             api.do_performance({"mode": "light"})
-            assert visit(a)[a]["still"], "mức Nhẹ báo trang web giảm chuyển động"
+            assert visit(a)[a]["still"], "Light mode tells websites to reduce motion"
             close(a)
             time.sleep(1)
-            assert saver() == (2, 2), "mức Nhẹ cho tab ngủ"
+            assert saver() == (2, 2), "Light mode puts tabs to sleep"
             api.do_performance({"mode": "full"})
             third = visit(a)[a]
-            assert third["still"] == first[a]["still"], "trở lại mức Đầy đủ"
+            assert third["still"] == first[a]["still"], "back to Full mode"
             close(a)
             time.sleep(1)
-            assert saver() == own, "trả lại cài đặt tab ngủ của người dùng"
-            assert not api.crashed, "không báo lỗi nhầm khi đóng bình thường"
+            assert saver() == own, "the user's tab sleep setting is given back"
+            assert not api.crashed, "a normal close is not reported as a crash"
             api.do_trash(a)
             api.do_restore(a)
-            print("Đạt: tách biệt, tên và màu, giữ phiên, extension chung, ngôn ngữ, đóng, xếp cửa sổ, mức tối ưu, thùng rác.")
+            print("Passed: isolation, name and color, kept session, shared extension, language, close, arrange, modes, trash.")
         finally:
             for d in dirs:
                 browser.close(d)
