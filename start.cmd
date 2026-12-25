@@ -13,4 +13,4 @@ if not exist app\brave.exe (
     exit /b 1
   )
 )
-start "" pythonw -m brave_multi
+start "" pythonw -m brave_multi %*

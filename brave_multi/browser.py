@@ -25,6 +25,7 @@ user32.GetClassNameW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
 user32.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND] + [ctypes.c_int] * 4 + [wintypes.UINT]
 ENUM_PROC = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
 user32.EnumWindows.argtypes = [ENUM_PROC, wintypes.LPARAM]
+SLEEP_BEFORE = "brave_multi_sleep_before"
 HWND_MESSAGE, WM_COMMAND, SW_RESTORE, SPI_GETWORKAREA = -3, 0x0111, 9, 0x0030
 GW_OWNER, GWL_EXSTYLE, WS_EX_TOPMOST = 4, -20, 0x0008
 IDC_EXIT = 34031  # lệnh "Thoát" trong menu của Brave (chrome_command_ids.h của Chromium)
@@ -153,6 +154,19 @@ def tile(user_data_dirs):
     return len(windows)
 
 
+def _set_tab_sleep(state, level):
+    """Cho tab lâu không dùng ngủ (1: vừa, 2: tối đa). None: trả lại cài đặt có trước đó."""
+    if level is None and SLEEP_BEFORE not in state:
+        return
+    saver = state.setdefault("performance_tuning", {}).setdefault("high_efficiency_mode", {})
+    own = {k: saver.pop(k) for k in ("state", "aggressiveness") if k in saver}
+    if level is None:
+        saver.update(state.pop(SLEEP_BEFORE))
+    else:
+        state.setdefault(SLEEP_BEFORE, own)
+        saver.update(state=2, aggressiveness=level)
+
+
 class Brave:
     def __init__(self, app_dir):
         self.exe = os.path.join(app_dir, "brave.exe")
@@ -172,12 +186,13 @@ class Brave:
                     return m[1]
         return ""
 
-    def command(self, profile, user_data_dir, extension_dirs=()):
+    def command(self, profile, user_data_dir, extension_dirs=(), flags=()):
         args = [
             self.exe,
             f"--user-data-dir={user_data_dir}",
             "--no-first-run",
             "--no-default-browser-check",
+            *flags,
         ]
         if profile["lang"]:
             args.append(f"--lang={profile['lang']}")
@@ -192,22 +207,23 @@ class Brave:
             args.append("--load-extension=" + ",".join(extension_dirs))
         return args + start_pages(profile, user_data_dir)
 
-    def open(self, profile, user_data_dir, extension_dirs=()):
+    def open(self, profile, user_data_dir, extension_dirs=(), flags=(), sleep=None):
+        """Trả về tiến trình vừa chạy, hoặc None nếu profile đã mở sẵn."""
         if not self.installed:
             raise AppError("Chưa có Brave. Hãy chạy start.cmd để tải.")
         if find_pid(user_data_dir):
             focus(user_data_dir)
-            return
-        command = self.command(profile, user_data_dir, extension_dirs)
-        self._personalize(profile, user_data_dir)
+            return None
+        command = self.command(profile, user_data_dir, extension_dirs, flags)
+        self._personalize(profile, user_data_dir, sleep)
         try:
-            subprocess.Popen(command, cwd=self.app_dir)
+            return subprocess.Popen(command, cwd=self.app_dir)
         except OSError as e:
             raise AppError(f"Không mở được Brave: {e}") from e
 
     @staticmethod
-    def _personalize(profile, user_data_dir):
-        """Đưa tên và màu vào Brave. Chỉ gọi khi Brave của profile đang tắt."""
+    def _personalize(profile, user_data_dir, sleep=None):
+        """Đưa tên, màu và chế độ tab ngủ vào Brave. Chỉ gọi khi Brave của profile đang tắt."""
         prefs_path = os.path.join(user_data_dir, "Default", "Preferences")
         os.makedirs(os.path.dirname(prefs_path), exist_ok=True)
         new = not os.path.exists(prefs_path)
@@ -229,7 +245,10 @@ class Brave:
 
         state_path = os.path.join(user_data_dir, "Local State")
         state = read_json(state_path) if os.path.exists(state_path) else {}
+        before = json.dumps(state)
+        _set_tab_sleep(state, sleep)
         info = state.setdefault("profile", {}).setdefault("info_cache", {}).setdefault("Default", {})
         if info.get("name") != profile["name"]:
             info.update(name=profile["name"], is_using_default_name=False)
+        if json.dumps(state) != before:
             write_json(state_path, state)

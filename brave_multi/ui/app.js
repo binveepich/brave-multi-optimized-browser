@@ -4,12 +4,15 @@ const EMOJIS = [..."🦊🐼🐸🐙🦁🐳🦉🐝🌵🍀🍉🍩🚀🎧🎮
 const LANGS = [["", "Theo máy tính"], ["vi", "Tiếng Việt"], ["en-US", "English (US)"], ["en-GB", "English (UK)"],
   ["ja", "日本語"], ["ko", "한국어"], ["zh-CN", "中文 (简体)"], ["zh-TW", "中文 (繁體)"], ["th", "ไทย"], ["id", "Bahasa Indonesia"],
   ["fr", "Français"], ["de", "Deutsch"], ["es", "Español"], ["pt-BR", "Português (Brasil)"], ["ru", "Русский"]];
-const PAGES = { profiles: "Tất cả profile", extensions: "Extension", trash: "Thùng rác" };
+const PAGES = { profiles: "Tất cả profile", extensions: "Extension", trash: "Thùng rác", performance: "Hiệu năng" };
+const MODES = { light: "Nhẹ", balanced: "Cân bằng", full: "Đầy đủ" };
+const MOTIONS = { full: "Đầy đủ", reduced: "Nhanh gọn", off: "Tắt" };
 
 const $ = (id) => document.getElementById(id);
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const byName = new Intl.Collator("vi", { numeric: true, sensitivity: "base" }).compare;
-const selected = new Set(), busy = new Set(), cards = new Map();
-let state = null, seen = "", page = "profiles", group = null;
+const selected = new Set(), busy = new Set(), cards = new Map(), queue = [];
+let state = null, seen = "", page = "profiles", group = null, opening = false, offering = false;
 
 // --- Tiện ích ---
 function h(tag, props = {}, ...children) {
@@ -101,22 +104,78 @@ function ask({ title, text, ok, danger, input }) {
 
 // --- Thao tác trên profile ---
 async function open(ids) {
-  if (ids.length > 5 && !await ask({ title: `Mở ${ids.length} profile?`, text: "Mỗi profile là một Brave riêng nên sẽ dùng khá nhiều bộ nhớ.", ok: "Mở" })) return;
-  ids.forEach((id) => busy.add(id));
+  const fresh = ids.filter((id) => !find(id).running && !busy.has(id));
+  const running = ids.filter((id) => find(id).running);
+  if (running.length) act(async () => { for (const id of running) await call("open", { id }); });
+  if (!fresh.length) return;
+  try {
+    const { low, free_gb } = await call("memory", { count: fresh.length + queue.length });
+    if ((low || fresh.length >= state.performance.plan.confirm_at) && !await ask({
+      title: fresh.length > 1 ? `Mở ${fresh.length} profile?` : "Máy sắp hết bộ nhớ",
+      text: low ? `Máy chỉ còn ${free_gb.toLocaleString("vi")} GB RAM trống. Mở thêm có thể làm máy chậm. Hãy đóng bớt profile nếu được.`
+        : "Mỗi profile là một Brave riêng nên sẽ dùng khá nhiều bộ nhớ.",
+      ok: "Mở",
+    })) return;
+  } catch (e) { return toast(e.message, true); }
+  fresh.forEach((id) => busy.add(id));
+  queue.push(...fresh);
   render();
-  for (const id of ids) {
-    try { await call("open", { id }); } catch (e) { toast(e.message, true); busy.delete(id); }
-  }
-  await refresh();
-  // Bỏ trạng thái chờ khi Brave đã hiện, hoặc sau 12 giây nếu nó không khởi động được.
-  setTimeout(() => { ids.forEach((id) => busy.delete(id)); render(); }, 12000);
+  openQueue();
 }
-const close = (ids) => act(async () => { for (const id of ids) await call("close", { id }); });
+
+/** Mở lần lượt. Máy yếu hoặc ổ HDD thì chờ profile trước chạy xong và nghỉ một chút. */
+async function openQueue() {
+  if (opening) return;
+  opening = true;
+  while (queue.length) {
+    const id = queue.shift(), gap = state.performance.plan.gap_ms;
+    if (!find(id)) continue;
+    try { await call("open", { id }); } catch (e) { toast(e.message, true); busy.delete(id); render(); continue; }
+    // Bỏ trạng thái chờ khi Brave đã hiện, hoặc sau 12 giây nếu nó không khởi động được.
+    setTimeout(() => { busy.delete(id); render(); }, 12000);
+    if (!gap || !queue.length) continue;
+    for (let i = 0; i < 25 && !find(id)?.running && !state.crashed.includes(id); i++) { await wait(400); await refresh(); }
+    await wait(gap);
+  }
+  opening = false;
+  await refresh();
+}
+function dequeue(ids) {
+  for (const id of ids) {
+    const at = queue.indexOf(id);
+    if (at >= 0) { queue.splice(at, 1); busy.delete(id); }
+  }
+}
+function close(ids) {
+  dequeue(ids);
+  render();
+  return act(async () => { for (const id of ids) await call("close", { id }); });
+}
+
+/** Brave tự tắt ngay sau khi mở: hỏi có bật chế độ tương thích không. */
+async function offerCompat() {
+  if (offering || document.querySelector("dialog[open]")) return;
+  offering = true;
+  const ids = state.crashed.filter((id) => find(id)), names = ids.map((id) => find(id).name).join(", ");
+  ids.forEach((id) => busy.delete(id));
+  render();
+  try {
+    await call("dismiss");
+    if (state.performance.settings.compat) toast(`${names} tự tắt ngay sau khi mở, dù đã bật chế độ tương thích. Hãy chạy update.cmd để cập nhật Brave.`, true);
+    else if (await ask({ title: "Brave không chạy được", text: `${names} tự tắt ngay sau khi mở. Lỗi này thường do card đồ họa. Bật chế độ tương thích rồi mở lại?`, ok: "Bật và mở lại" })) {
+      await call("performance", { changes: { compat: true } });
+      await refresh();
+      await open(ids.filter((id) => find(id)));
+    }
+  } catch (e) { toast(e.message, true); }
+  offering = false;
+}
 
 async function trash(ids) {
   const names = ids.map((id) => find(id).name);
   const text = `${names.slice(0, 6).join(", ")}${names.length > 6 ? ` và ${names.length - 6} profile khác` : ""}. Bạn có thể khôi phục từ Thùng rác.`;
   if (!await ask({ title: ids.length > 1 ? `Xóa ${ids.length} profile?` : "Xóa profile?", text, ok: "Xóa", danger: true })) return;
+  dequeue(ids);
   if (await act(async () => { for (const id of ids) await call("trash", { id }); }, "Đã chuyển vào Thùng rác")) selected.clear();
   render();
 }
@@ -236,10 +295,42 @@ function drawTrash(view) {
     } }, "Xóa vĩnh viễn")))) : empty("Thùng rác trống", "Profile đã xóa sẽ nằm ở đây để bạn khôi phục khi cần."));
 }
 
+function drawPerformance(view) {
+  const { settings, plan, machine } = state.performance, focused = document.activeElement?.id;
+  const save = (changes) => act(() => call("performance", { changes }));
+  const choice = (field, title, options, hint) => h("fieldset", { class: "choice" },
+    h("legend", {}, title),
+    options.map(([value, text, about]) => h("label", {},
+      h("input", { type: "radio", name: field, id: `${field}-${value}`, checked: settings[field] === value, onchange: () => save({ [field]: value }) }),
+      h("span", {}, h("b", {}, text), about && h("small", {}, about)))),
+    hint && h("p", { class: "hint" }, hint));
+  const sleeping = { 1: "bật mức vừa", 2: "bật mức tối đa" }[plan.sleep] ?? "để Brave tự quyết";
+  view.replaceChildren(h("div", { class: "settings" },
+    h("p", { class: "lead" }, `Máy này có ${machine.ram_gb} GB RAM, bộ xử lý ${machine.threads} luồng${machine.hdd ? ", dữ liệu nằm trên ổ HDD" : ""}. `
+      + `Đang dùng mức ${MODES[plan.mode]}. Thay đổi có hiệu lực với profile ở lần mở sau.`),
+    choice("mode", "Mức tối ưu", [
+      ["auto", "Tự động theo máy", "Tự tính lại khi chuyển sang máy khác."],
+      ["light", MODES.light, "Cho máy yếu, từ 8 GB RAM trở xuống."],
+      ["balanced", MODES.balanced, "Cho máy tầm trung, khoảng 16 GB RAM."],
+      ["full", MODES.full, "Cho máy mạnh, giữ nguyên cài đặt của Brave."]]),
+    choice("animation", "Hiệu ứng chuyển động", [
+      ["auto", "Theo mức tối ưu", `Hiện là ${MOTIONS[plan.animation]}.`],
+      ["full", MOTIONS.full], ["reduced", MOTIONS.reduced], ["off", MOTIONS.off]],
+      "Áp dụng cho cả cửa sổ này và Brave. Khi tắt, trang web biết bạn chọn giảm chuyển động."),
+    choice("sleep", "Cho tab lâu không dùng ngủ", [
+      ["auto", "Theo mức tối ưu", `Hiện là ${sleeping}.`],
+      ["on", "Bật", "Trả lại RAM. Tab tải lại khi bạn quay lại."],
+      ["brave", "Để Brave tự quyết", "Dùng cài đặt có sẵn trong Brave."]]),
+    h("fieldset", { class: "choice" }, h("legend", {}, "Khi Brave bị lỗi hình"),
+      h("label", {}, h("input", { type: "checkbox", id: "compat", checked: settings.compat, onchange: (e) => save({ compat: e.target.checked }) }),
+        h("span", {}, h("b", {}, "Chế độ tương thích"), h("small", {}, "Không dùng card đồ họa. Chỉ bật khi Brave đen màn hình hoặc tự tắt."))))));
+  if (focused && view.querySelector("#" + CSS.escape(focused))) $(focused).focus();
+}
+
 function drawSide() {
   const go = (to, name = null) => () => { page = to; group = name; selected.clear(); render(true); $("view").scrollTop = 0; };
   const link = (text, count, current, fn) => h("button", { "aria-current": String(current), onclick: fn }, h("span", {}, text), h("span", { class: "count" }, String(count)));
-  const counts = { profiles: state.profiles.length, extensions: state.extensions.length, trash: state.trash.length };
+  const counts = { profiles: state.profiles.length, extensions: state.extensions.length, trash: state.trash.length, performance: MODES[state.performance.plan.mode] };
   $("nav").replaceChildren(...Object.entries(PAGES).map(([id, text]) => link(text, counts[id], page === id && group === null, go(id))));
   $("groups").replaceChildren(...groupsOf().map((g) => link(g, state.profiles.filter((p) => p.group === g).length, group === g, go("profiles", g))));
   document.querySelector(".side h2").hidden = !groupsOf().length;
@@ -273,12 +364,13 @@ function draw() {
   $("title").textContent = group ?? PAGES[page];
   for (const id of ["search", "sort", "tile", "add"]) $(id).hidden = page !== "profiles";
   $("tile").hidden ||= state.profiles.filter((p) => p.running).length < 2;
-  ({ profiles: drawProfiles, extensions: drawExtensions, trash: drawTrash })[page]($("view"));
+  ({ profiles: drawProfiles, extensions: drawExtensions, trash: drawTrash, performance: drawPerformance })[page]($("view"));
   drawBulk();
 }
 function render(animate = false) {
   if (!state) return;
-  if (animate && document.startViewTransition && !document.hidden) document.startViewTransition(draw);
+  document.documentElement.dataset.motion = state.performance.plan.animation;
+  if (animate && state.performance.plan.animation !== "off" && document.startViewTransition && !document.hidden) document.startViewTransition(draw);
   else draw();
 }
 
@@ -375,6 +467,7 @@ async function refresh() {
       typing ? drawSide() : render(moved);
     }
     if (!warned && next.warnings.length) { warned = true; toast(next.warnings.join("\n"), true); }
+    if (next.crashed.length) offerCompat();
   } catch (e) {
     if (!lost) toast(e.message, true);
     lost = true;
