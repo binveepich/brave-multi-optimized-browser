@@ -19,11 +19,15 @@ user32.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, w
 user32.SwitchToThisWindow.argtypes = [wintypes.HWND, wintypes.BOOL]
 user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
 user32.IsWindowVisible.argtypes = user32.IsIconic.argtypes = [wintypes.HWND]
+user32.GetWindow.argtypes, user32.GetWindow.restype = [wintypes.HWND, wintypes.UINT], wintypes.HWND
+user32.GetWindowLongW.argtypes = [wintypes.HWND, ctypes.c_int]
 user32.GetClassNameW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
 user32.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND] + [ctypes.c_int] * 4 + [wintypes.UINT]
 ENUM_PROC = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
 user32.EnumWindows.argtypes = [ENUM_PROC, wintypes.LPARAM]
-HWND_MESSAGE, WM_CLOSE, SW_RESTORE, SPI_GETWORKAREA = -3, 0x0010, 9, 0x0030
+HWND_MESSAGE, WM_COMMAND, SW_RESTORE, SPI_GETWORKAREA = -3, 0x0111, 9, 0x0030
+GW_OWNER, GWL_EXSTYLE, WS_EX_TOPMOST = 4, -20, 0x0008
+IDC_EXIT = 34031  # lệnh "Thoát" trong menu của Brave (chrome_command_ids.h của Chromium)
 OPENED_URLS = "brave_multi_urls"
 RESTORE_TABS = 1  # "Tiếp tục từ nơi bạn đã dừng lại", mặc định của Brave
 
@@ -54,6 +58,12 @@ def windows_of(pid):
     return found
 
 
+def main_windows(pid):
+    """Bỏ hộp thoại. Cửa sổ luôn nổi như video thu nhỏ không nhận lệnh của Brave nên xếp cuối."""
+    return sorted((w for w in windows_of(pid) if not user32.GetWindow(w, GW_OWNER)),
+                  key=lambda w: user32.GetWindowLongW(w, GWL_EXSTYLE) & WS_EX_TOPMOST)
+
+
 def focus(user_data_dir):
     pid = find_pid(user_data_dir)
     windows = windows_of(pid) if pid else []
@@ -65,10 +75,13 @@ def focus(user_data_dir):
 
 
 def close(user_data_dir):
-    """Đóng như khi bấm nút X, để Brave kịp lưu cookie và phiên làm việc."""
+    """Thoát như menu "Thoát" của Brave, để Brave lưu cookie và mọi cửa sổ.
+
+    Đóng từng cửa sổ thì Brave chỉ nhớ cửa sổ cuối. Chỉ gửi tới một cửa sổ để không hiện trùng hộp hỏi.
+    """
     pid = find_pid(user_data_dir)
-    for hwnd in windows_of(pid) if pid else []:
-        user32.PostMessageW(hwnd, WM_CLOSE, 0, 0)
+    for hwnd in main_windows(pid)[:1] if pid else []:
+        user32.PostMessageW(hwnd, WM_COMMAND, IDC_EXIT, 0)
 
 
 def _session_tabs(data):
