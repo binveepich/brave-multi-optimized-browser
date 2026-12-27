@@ -4,6 +4,7 @@
 """
 import ctypes
 import os
+import re
 from ctypes import wintypes
 from dataclasses import asdict, dataclass
 
@@ -11,12 +12,15 @@ from . import i18n
 from .i18n import tr
 from .store import AppError, read_json, write_json
 
-DEFAULTS = {"mode": "auto", "animation": "auto", "sleep": "auto", "language": "en", "compat": False}
+DEFAULTS = {"mode": "auto", "animation": "auto", "sleep": "auto", "language": "en", "compat": False,
+            "theme": "auto", "card": "medium", "details": True, "accent": "#ff5b2e"}
 CHOICES = {
     "mode": ("auto", "light", "balanced", "full"),
     "animation": ("auto", "full", "reduced", "off"),
     "sleep": ("auto", "on", "brave"),
     "language": i18n.LANGUAGES,
+    "theme": ("auto", "light", "dark"),
+    "card": ("small", "medium", "large"),
 }
 ANIMATION_FLAGS = {
     "full": (),
@@ -93,7 +97,11 @@ def clean(settings):
     """Drop unknown values, for example after the settings file was edited by hand."""
     result = {k: settings.get(k) if settings.get(k) in names else DEFAULTS[k]
               for k, names in CHOICES.items()}
-    result["compat"] = settings.get("compat") is True
+    for k in ("compat", "details"):
+        result[k] = settings[k] if isinstance(settings.get(k), bool) else DEFAULTS[k]
+    accent = settings.get("accent")
+    valid = isinstance(accent, str) and re.fullmatch(r"#[0-9a-f]{6}", accent)
+    result["accent"] = accent if valid else DEFAULTS["accent"]
     return result
 
 
@@ -146,8 +154,9 @@ class Performance:
         i18n.use(settings["language"])
 
     def save(self, changes):
-        settings = {**self.settings, **changes}
-        if settings != clean(settings):
+        wanted = {**self.settings, **changes}
+        settings = clean(wanted)
+        if settings != wanted:
             raise AppError(tr("These settings are not valid."))
         write_json(self.path, settings)
         self._use(settings)

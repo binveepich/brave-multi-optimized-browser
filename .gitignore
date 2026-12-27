@@ -8,6 +8,11 @@
 /app/
 /.brave-download/
 
+# Packaged version and its temporary files
+/.build/
+/build/
+/dist/
+
 __pycache__/
 *.tmp
 *.log

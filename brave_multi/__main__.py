@@ -6,15 +6,13 @@ import sys
 import threading
 import time
 
-from . import browser
+from . import BASE, browser
 from .browser import Brave
 from .extensions import Extensions
 from .i18n import tr
 from .performance import COMPAT_FLAGS, Performance
 from .server import START_SECONDS, Api, make_server
 from .store import AppError, Store, write_json
-
-BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def prepare_window(user_data_dir):

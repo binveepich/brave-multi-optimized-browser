@@ -4,13 +4,16 @@ const EMOJIS = [..."🦊🐼🐸🐙🦁🐳🦉🐝🌵🍀🍉🍩🚀🎧🎮
 const LANGS = [["", "Same as this PC"], ["vi", "Tiếng Việt"], ["en-US", "English (US)"], ["en-GB", "English (UK)"],
   ["ja", "日本語"], ["ko", "한국어"], ["zh-CN", "中文 (简体)"], ["zh-TW", "中文 (繁體)"], ["th", "ไทย"], ["id", "Bahasa Indonesia"],
   ["fr", "Français"], ["de", "Deutsch"], ["es", "Español"], ["pt-BR", "Português (Brasil)"], ["ru", "Русский"]];
-const PAGES = { profiles: "All profiles", extensions: "Extensions", trash: "Trash", performance: "Performance" };
+const PAGES = { profiles: "All profiles", extensions: "Extensions", trash: "Trash", performance: "Performance", appearance: "Appearance" };
+const THEMES = { auto: "Same as Windows", light: "Light theme", dark: "Dark theme" };
+const SIZES = { small: "Small", medium: "Medium", large: "Large" };
+const ACCENTS = ["#ff5b2e", ...COLORS.slice(1)];
 const MODES = { light: "Light", balanced: "Balanced", full: "Full" };
 const MOTIONS = { full: "Full", reduced: "Fast", off: "Off" };
 
 const $ = (id) => document.getElementById(id);
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-const selected = new Set(), busy = new Set(), cards = new Map(), queue = [];
+const selected = new Set(), busy = new Set(), closed = new Set(), cards = new Map(), queue = [];
 let state = null, seen = "", page = "profiles", group = null, opening = false, offering = false;
 let language = "en", texts = {}, byName = collate("en");
 
@@ -149,11 +152,12 @@ async function openQueue() {
   while (queue.length) {
     const id = queue.shift(), gap = state.performance.plan.gap_ms;
     if (!find(id)) continue;
+    closed.delete(id);
     try { await call("open", { id }); } catch (e) { toast(e.message, true); busy.delete(id); render(); continue; }
     // Stop showing it as opening once Brave appears, or after 12 seconds if it cannot start.
     setTimeout(() => { busy.delete(id); render(); }, 12000);
     if (!gap || !queue.length) continue;
-    for (let i = 0; i < 25 && !find(id)?.running && !state.crashed.includes(id); i++) { await wait(400); await refresh(); }
+    for (let i = 0; i < 25 && !find(id)?.running && !closed.has(id) && !state.crashed.includes(id); i++) { await wait(400); await refresh(); }
     await wait(gap);
   }
   opening = false;
@@ -166,6 +170,7 @@ function dequeue(ids) {
   }
 }
 function close(ids) {
+  ids.forEach((id) => closed.add(id)); // the queue must not wait for these to appear
   dequeue(ids);
   render();
   return act(async () => { for (const id of ids) await call("close", { id }); });
@@ -294,8 +299,8 @@ function drawExtensions(view) {
   const submit = async (e) => {
     e.preventDefault();
     add.disabled = true; add.textContent = t("Downloading…");
-    await act(() => call("ext_add", { link: link.value }), t("Added. Takes effect when a profile is reopened."));
-    seen = ""; await refresh();
+    if (await act(() => call("ext_add", { link: link.value }), t("Added. Takes effect when a profile is reopened."))) { seen = ""; await refresh(); }
+    else { add.disabled = false; add.textContent = t("Add"); } // keep the link, so it can be corrected
   };
   view.replaceChildren(
     h("p", { class: "lead" }, t("Add once and every profile gets it. Extension data stays separate in each profile. To turn one off for a profile, edit that profile.")),
@@ -319,17 +324,54 @@ function drawTrash(view) {
     } }, t("Delete forever"))))) : empty(t("The Trash is empty"), t("Deleted profiles stay here so you can restore them.")));
 }
 
-function drawPerformance(view) {
-  const { settings, plan, machine } = state.performance, focused = document.activeElement?.id;
-  const save = (changes) => act(() => call("performance", { changes }));
-  const choice = (field, title, options, hint) => h("fieldset", { class: "choice" },
+// --- Settings pages ---
+const save = (changes) => act(() => call("performance", { changes }));
+
+function choice(field, title, options, hint) {
+  return h("fieldset", { class: options.some(([, , about]) => about) ? "choice" : "choice short" },
     h("legend", {}, title),
     options.map(([value, text, about]) => h("label", {},
-      h("input", { type: "radio", name: field, id: `${field}-${value}`, checked: settings[field] === value, onchange: () => save({ [field]: value }) }),
+      h("input", { type: "radio", name: field, id: `${field}-${value}`, checked: state.performance.settings[field] === value, onchange: () => save({ [field]: value }) }),
       h("span", {}, h("b", {}, text), about && h("small", {}, about)))),
     hint && h("p", { class: "hint" }, hint));
+}
+function checkbox(field, title, about) {
+  return h("label", {}, h("input", { type: "checkbox", id: field, checked: state.performance.settings[field], onchange: (e) => save({ [field]: e.target.checked }) }),
+    h("span", {}, h("b", {}, title), h("small", {}, about)));
+}
+function showSettings(view, ...children) {
+  const focused = document.activeElement?.id;
+  view.replaceChildren(h("div", { class: "settings" }, ...children));
+  if (focused && view.querySelector("#" + CSS.escape(focused))) $(focused).focus();
+}
+
+function drawAppearance(view) {
+  const { accent } = state.performance.settings;
+  showSettings(view,
+    h("p", { class: "lead" }, t("Changes apply right away and only to this window, not to your profiles. To make all text larger or smaller, press Ctrl and + or −.")),
+    choice("theme", t("Theme"), Object.entries(THEMES).map(([value, text]) => [value, t(text)])),
+    h("fieldset", { class: "choice" }, h("legend", {}, t("Main color")),
+      h("div", { class: "swatches" },
+        ACCENTS.map((c, i) => h("button", { type: "button", id: `accent-${i}`, "aria-label": t("Color {n}", { n: i + 1 }), "aria-pressed": String(c === accent), vars: { background: c }, onclick: () => save({ accent: c }) })),
+        h("input", { type: "color", id: "accent", value: accent, "aria-label": t("Other color"), oninput: (e) => useAccent(e.target.value), onchange: (e) => save({ accent: e.target.value }) }))),
+    choice("card", t("Card size"), Object.entries(SIZES).map(([value, text]) => [value, t(text)])),
+    h("fieldset", { class: "choice" }, h("legend", {}, t("On the cards")),
+      checkbox("details", t("Show note, proxy and language"), t("Turn off for shorter cards, or to keep notes private when others can see the screen."))),
+    h("div", {}, h("button", { class: "btn", id: "reset-look", onclick: () => save({ theme: "auto", accent: ACCENTS[0], card: "medium", details: true }) }, t("Back to the default look"))));
+}
+
+/** The main color, with black or white text on it, whichever is easier to read. */
+function useAccent(color) {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16) / 255).map((v) => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
+  const { style } = document.documentElement;
+  style.setProperty("--accent", color);
+  style.setProperty("--on-accent", .2126 * r + .7152 * g + .0722 * b > .179 ? "#111" : "#fff");
+}
+
+function drawPerformance(view) {
+  const { plan, machine } = state.performance;
   const sleeping = { 1: t("on, medium"), 2: t("on, maximum") }[plan.sleep] ?? t("left to Brave");
-  view.replaceChildren(h("div", { class: "settings" },
+  showSettings(view,
     h("p", { class: "lead" }, [
       t("This PC has {ram} GB of RAM and {threads} CPU threads.", { ram: machine.ram_gb, threads: machine.threads }),
       machine.hdd && t("The data is on a hard disk (HDD)."),
@@ -349,15 +391,13 @@ function drawPerformance(view) {
       ["on", t("On"), t("Frees RAM. A tab reloads when you return to it.")],
       ["brave", t("Let Brave decide"), t("Uses the setting in Brave.")]]),
     h("fieldset", { class: "choice" }, h("legend", {}, t("If Brave has display problems")),
-      h("label", {}, h("input", { type: "checkbox", id: "compat", checked: settings.compat, onchange: (e) => save({ compat: e.target.checked }) }),
-        h("span", {}, h("b", {}, t("Compatibility mode")), h("small", {}, t("Does not use the graphics card. Only turn on if Brave shows a black screen or closes by itself.")))))));
-  if (focused && view.querySelector("#" + CSS.escape(focused))) $(focused).focus();
+      checkbox("compat", t("Compatibility mode"), t("Does not use the graphics card. Only turn on if Brave shows a black screen or closes by itself."))));
 }
 
 function drawSide() {
   const go = (to, name = null) => () => { page = to; group = name; selected.clear(); render(true); $("view").scrollTop = 0; };
   const link = (text, count, current, fn) => h("button", { "aria-current": String(current), onclick: fn }, h("span", {}, text), h("span", { class: "count" }, String(count)));
-  const counts = { profiles: state.profiles.length, extensions: state.extensions.length, trash: state.trash.length, performance: t(MODES[state.performance.plan.mode]) };
+  const counts = { profiles: state.profiles.length, extensions: state.extensions.length, trash: state.trash.length, performance: t(MODES[state.performance.plan.mode]), appearance: "" };
   $("nav").replaceChildren(...Object.entries(PAGES).map(([id, text]) => link(t(text), counts[id], page === id && group === null, go(id))));
   $("groups").replaceChildren(...groupsOf().map((g) => link(g, state.profiles.filter((p) => p.group === g).length, group === g, go("profiles", g))));
   document.querySelector(".side h2").hidden = !groupsOf().length;
@@ -391,13 +431,15 @@ function draw() {
   $("title").textContent = group ?? t(PAGES[page]);
   for (const id of ["search", "sort", "tile", "add"]) $(id).hidden = page !== "profiles";
   $("tile").hidden ||= state.profiles.filter((p) => p.running).length < 2;
-  ({ profiles: drawProfiles, extensions: drawExtensions, trash: drawTrash, performance: drawPerformance })[page]($("view"));
+  ({ profiles: drawProfiles, extensions: drawExtensions, trash: drawTrash, performance: drawPerformance, appearance: drawAppearance })[page]($("view"));
   drawBulk();
 }
 function render(animate = false) {
   if (!state) return;
-  document.documentElement.dataset.motion = state.performance.plan.animation;
-  if (animate && state.performance.plan.animation !== "off" && document.startViewTransition && !document.hidden) document.startViewTransition(draw);
+  const { settings, plan } = state.performance;
+  Object.assign(document.documentElement.dataset, { motion: plan.animation, theme: settings.theme, card: settings.card, details: settings.details ? "on" : "off" });
+  useAccent(settings.accent);
+  if (animate && state.performance.plan.animation !== "off" && document.startViewTransition && !document.hidden) document.startViewTransition(draw).ready.catch(() => {}); // skipped when a newer one starts
   else draw();
 }
 
@@ -481,11 +523,14 @@ function edit(p) {
 }
 
 // --- Sync ---
-let lost = false, warned = false;
+let lost = false, warned = false, asked = 0, shown = 0;
 async function refresh() {
+  const turn = ++asked;
   try {
     const next = await request("/api/state"), text = JSON.stringify(next);
     lost = false;
+    if (turn < shown) return; // a newer answer came first; this one would bring back the old state
+    shown = turn;
     if (text !== seen) {
       const moved = state && page === "profiles" && next.profiles.length !== state.profiles.length;
       // While an extension link is being typed, only redraw when the extension list changes.

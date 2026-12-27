@@ -202,5 +202,21 @@
   "The picture must be a PNG, JPEG or WebP smaller than 2 MB.": "Ảnh phải là PNG, JPEG hoặc WebP và nhỏ hơn 2 MB.",
   "Could not move the data; Brave may still be closing: {error}": "Không di chuyển được dữ liệu, có thể Brave còn đang đóng: {error}",
   "The profile is not in the Trash.": "Không tìm thấy profile trong thùng rác.",
-  "Could not delete everything: {error}": "Không xóa hết được: {error}"
+  "Could not delete everything: {error}": "Không xóa hết được: {error}",
+  "Brave is up to date.": "Brave đã là bản mới nhất.",
+  "Appearance": "Giao diện",
+  "Changes apply right away and only to this window, not to your profiles. To make all text larger or smaller, press Ctrl and + or −.": "Thay đổi có hiệu lực ngay, chỉ áp dụng cho cửa sổ này chứ không áp dụng cho các profile. Muốn phóng to hoặc thu nhỏ toàn bộ chữ, bấm Ctrl và + hoặc −.",
+  "Theme": "Nền",
+  "Same as Windows": "Theo Windows",
+  "Light theme": "Nền sáng",
+  "Dark theme": "Nền tối",
+  "Main color": "Màu chủ đạo",
+  "Card size": "Cỡ thẻ",
+  "Small": "Nhỏ",
+  "Medium": "Vừa",
+  "Large": "Lớn",
+  "On the cards": "Trên thẻ",
+  "Show note, proxy and language": "Hiện ghi chú, proxy và ngôn ngữ",
+  "Turn off for shorter cards, or to keep notes private when others can see the screen.": "Tắt để thẻ gọn hơn, hoặc để giấu ghi chú khi có người khác nhìn màn hình.",
+  "Back to the default look": "Trở về giao diện mặc định"
 }

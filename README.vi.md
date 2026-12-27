@@ -25,6 +25,7 @@ Chạy `update.cmd` để cập nhật Brave. Hãy làm việc này thường xu
 - **Môi trường riêng:** proxy, ngôn ngữ và trang mở sẵn của từng profile.
 - **Thùng rác:** profile đã xóa khôi phục được, kèm đăng nhập.
 - **Tự tối ưu theo máy:** chọn mức phù hợp với RAM, bộ xử lý và ổ cứng; chỉnh tay được hiệu ứng và chế độ tab ngủ.
+- **Giao diện theo ý bạn:** nền sáng hoặc tối, màu chủ đạo, cỡ thẻ, ẩn hoặc hiện ghi chú trên thẻ.
 
 ## Hiệu năng
 
@@ -88,7 +89,9 @@ tests/
 ```powershell
 python -m unittest              # test nhanh, không cần Brave
 python tests/check_brave.py     # thử với Brave thật, mở vài cửa sổ rồi tự đóng
+python tests/check_ui.py        # kiểm tra mọi chức năng giao diện bằng Edge (cần: pip install playwright pillow)
 python docs/make_images.py      # vẽ lại hình ảnh từ dữ liệu mẫu
+python exe/build.py             # đóng gói BmoB.exe vào dist/ (cần: pip install pyinstaller)
 ```
 
 Xem [CONTRIBUTING.md](CONTRIBUTING.md) trước khi gửi thay đổi.
