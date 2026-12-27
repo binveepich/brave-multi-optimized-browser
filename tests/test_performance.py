@@ -59,8 +59,16 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual(again.settings, {**DEFAULTS, "mode": "light", "compat": True})
         self.assertEqual(again.plan.mode, "light")
 
+    def test_look_is_kept_and_does_not_change_brave(self):
+        look = {"theme": "light", "accent": "#2dc4a5", "card": "small", "details": False}
+        p = Performance(self.root)
+        before = p.plan
+        p.save(look)
+        self.assertEqual(p.plan, before)
+        self.assertEqual(Performance(self.root).settings, {**DEFAULTS, **look})
+
     def test_broken_file_uses_defaults(self):
-        for text in ("{broken", '{"mode": ["x"], "sleep": 5, "compat": "yes", "la": 1}'):
+        for text in ("{broken", '{"mode": ["x"], "sleep": 5, "compat": "yes", "la": 1, "theme": 1, "accent": "red;x", "details": 0}'):
             with open(os.path.join(self.root, "settings.json"), "w") as f:
                 f.write(text)
             with self.subTest(text):
@@ -68,7 +76,8 @@ class SettingsTest(unittest.TestCase):
 
     def test_rejects_unknown_values(self):
         p = Performance(self.root)
-        for bad in ({"mode": "x"}, {"compat": 1}, {"flags": ["--x"]}, {"sleep": []}):
+        for bad in ({"mode": "x"}, {"compat": 1}, {"flags": ["--x"]}, {"sleep": []},
+                    {"theme": "x"}, {"accent": "red"}, {"accent": None}, {"accent": "#ff5b2e\n"}, {"details": "yes"}):
             with self.subTest(bad), self.assertRaises(AppError):
                 p.save(bad)
         self.assertEqual(p.settings, DEFAULTS)

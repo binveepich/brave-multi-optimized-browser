@@ -27,7 +27,7 @@ def used_texts():
                     texts.add(node.args[0].value)
     js = read("ui", "app.js")
     texts |= {json.loads(f'"{m}"') for m in re.findall(r"\bt\(" + STRING, js)}
-    for table in re.findall(r"^const (?:PAGES|MODES|MOTIONS) = \{(.*)\};$", js, re.M):
+    for table in re.findall(r"^const (?:PAGES|MODES|MOTIONS|THEMES|SIZES) = \{(.*)\};$", js, re.M):
         texts |= set(re.findall(STRING, table))
     texts.add(re.search(r'\["", ' + STRING, js)[1])  # the first browser language: same as this PC
     texts |= set(re.findall(r'data-(?:t|label|hint)="([^"]+)"', read("ui", "index.html")))

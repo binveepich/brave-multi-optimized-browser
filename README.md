@@ -18,6 +18,7 @@ Brave browser, so cookies and logins never mix, and you control all of them from
 - **Separate environments:** each profile can have its own proxy, language and start pages.
 - **Trash:** deleted profiles can be restored, logins included.
 - **Fits your PC:** picks a performance mode from your RAM, CPU and disk. You can change it by hand.
+- **Your look:** light or dark theme, main color, card size, and whether notes show on the cards.
 - **English and Vietnamese:** choose the language at the bottom left of the window.
 
 ## Getting started
@@ -40,6 +41,8 @@ Run `update.cmd` to update Brave. Do this often: Brave does not update itself wh
 | ![Edit panel with picture, icon, color, name and group](docs/images/edit.png) | ![Extensions page with a field for a Chrome Web Store link](docs/images/extensions.png) |
 | **Performance** | **Light theme** |
 | ![Performance page with modes, animations and tab sleep](docs/images/performance.png) | ![Main window in the light theme](docs/images/main-light.png) |
+| **Appearance** | |
+| ![Appearance page with theme, main color and card size](docs/images/appearance.png) | |
 
 The screenshots show sample data. The theme follows Windows.
 
@@ -94,19 +97,23 @@ itself is black, run `safe-mode.cmd`.
 brave_multi/
 ├── store.py         profile storage
 ├── browser.py       starts and controls Brave windows
-├── performance.py   settings and the mode that fits the PC
+├── performance.py   settings, look and the mode that fits the PC
 ├── extensions.py    shared extensions
 ├── server.py        local API, only listens on 127.0.0.1
 ├── fetch.py         downloads and updates Brave
 ├── i18n.py          interface language
+├── launcher.py      start of the packaged BmoB.exe
 └── ui/              HTML, CSS, JavaScript and translations
+exe/                 builds BmoB.exe
 tests/
 ```
 
 ```powershell
 python -m unittest              # quick tests, no Brave needed
 python tests/check_brave.py     # checks with a real Brave; opens a few windows and closes them
+python tests/check_ui.py        # checks every function of the interface in Edge (needs: pip install playwright pillow)
 python docs/make_images.py      # redraws the pictures above from sample data
+python exe/build.py             # builds BmoB.exe into dist/ (needs: pip install pyinstaller)
 ```
 
 To add a language, see [i18n.py](brave_multi/i18n.py). Read [CONTRIBUTING.md](CONTRIBUTING.md) before sending changes.

@@ -1,4 +1,4 @@
-"""Redraw the pictures in docs/images from sample data. No real profile is opened or read.
+"""Redraw the pictures in docs/images from sample data, and exe/icon.ico from ui/icon.svg. No real profile is opened or read.
 
 Needs: pip install playwright pillow. Uses the Microsoft Edge that comes with Windows.
 
@@ -15,6 +15,7 @@ from PIL import Image, ImageDraw
 from playwright.sync_api import sync_playwright
 
 OUT = pathlib.Path(__file__).resolve().parent / "images"
+ICON = OUT.parent.parent / "exe" / "icon.ico"
 sys.path.insert(0, str(OUT.parent.parent))
 from brave_multi import browser  # noqa: E402
 from brave_multi.browser import Brave  # noqa: E402
@@ -43,8 +44,9 @@ class DemoBrave(Brave):
     version = "159.1.101.68"
 
     def open(self, profile, user_data_dir, *_):
-        time.sleep(.2)
-        running.add(user_data_dir)
+        if user_data_dir not in running:  # already open: the real one only shows its window
+            time.sleep(.2)
+            running.add(user_data_dir)
 
 
 class DemoApi(Api):
@@ -116,6 +118,8 @@ def stills(page):
     shot("extensions.png")
     menu("Performance")
     shot("performance.png")
+    menu("Appearance")
+    shot("appearance.png")
     menu("All profiles")
     page.select_option("#language", "vi")
     page.get_by_role("heading", name="Tất cả profile").wait_for()
@@ -186,6 +190,21 @@ def banner(chrome, url):
     page.screenshot(path=OUT / "banner.png")
 
 
+def icon(chrome, url):
+    """The icon of BmoB.exe. Every size is drawn on its own, so small ones stay sharp."""
+    root = url.split("/?")[0]
+    page = chrome.new_context(viewport={"width": 256, "height": 256}).new_page()
+    page.route("**/drawing", lambda route: route.fulfill(content_type="text/html", body=(
+        f'<!doctype html><style>*{{margin:0}}img{{display:block}}</style><img src="{root}/icon.svg">')))
+    page.goto(root + "/drawing", wait_until="networkidle")
+    images = []
+    for size in (256, 128, 64, 48, 40, 32, 24, 20, 16):
+        page.locator("img").evaluate("(e, size) => { e.width = e.height = size; }", size)
+        data = page.screenshot(omit_background=True, clip={"x": 0, "y": 0, "width": size, "height": size})
+        images.append(Image.open(io.BytesIO(data)).convert("RGBA"))
+    images[0].save(ICON, sizes=[i.size for i in images], append_images=images[1:])
+
+
 def main():
     OUT.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory() as root, sync_playwright() as p:
@@ -200,6 +219,7 @@ def main():
         light.screenshot(path=OUT / "main-light.png")
         animation(page)
         banner(chrome, url)
+        icon(chrome, url)
         chrome.close()
         server.shutdown()
 

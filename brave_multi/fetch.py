@@ -12,9 +12,9 @@ import sys
 import urllib.request
 import zipfile
 
-LATEST = "https://api.github.com/repos/brave/brave-browser/releases/latest"
-BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+from . import BASE
 
+LATEST = "https://api.github.com/repos/brave/brave-browser/releases/latest"
 
 def latest():
     with urllib.request.urlopen(LATEST, timeout=30) as r:
